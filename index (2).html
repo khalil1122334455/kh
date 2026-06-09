@@ -1,0 +1,2250 @@
+﻿<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#1F4E79">
+<title>مدیریت درآمد بیمه</title>
+<meta name="app-version" content="1.0.1">
+<link rel="manifest" href="manifest.json">
+<script>
+// جلوگیری از double-tap zoom
+var lastTouch=0;
+document.addEventListener('touchend',function(e){
+  var now=Date.now();
+  if(now-lastTouch<300){e.preventDefault();}
+  lastTouch=now;
+},{passive:false});
+// جلوگیری از pull-to-refresh اتفاقی
+var startY=0;
+document.addEventListener('touchstart',function(e){startY=e.touches[0].clientY;},{passive:true});
+document.addEventListener('touchmove',function(e){
+  var el=e.target;
+  while(el&&el!==document.body){if(el.scrollHeight>el.clientHeight&&window.getComputedStyle(el).overflowY!=='hidden')return;el=el.parentElement;}
+  if(document.scrollingElement.scrollTop===0&&e.touches[0].clientY>startY){e.preventDefault();}
+},{passive:false});
+</script>
+<style>
+/* فونت فارسی - پشتیبانی کامل بدون نیاز به اینترنت */
+@font-face {
+  font-family: 'Vazirmatn';
+  src: local('Vazirmatn'), local('Vazir'), local('IRANSansWeb'), local('IRANSans'),
+       local('Noto Naskh Arabic'), local('Noto Sans Arabic'),
+       local('Droid Arabic Naskh'), local('Tahoma');
+  unicode-range: U+0600-06FF, U+200C-200D, U+0020-007E;
+}
+</style>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+html{overflow-x:hidden;width:100%}
+body{font-family:'Vazirmatn','Noto Naskh Arabic','Noto Sans Arabic','Droid Arabic Naskh',Tahoma,'Arial Unicode MS',sans-serif;background:#f0f4f8;min-height:100vh;direction:rtl;overflow-x:hidden;width:100%;max-width:100vw}
+.app{max-width:500px;margin:0 auto;padding:10px;width:100%}
+.header{background:linear-gradient(135deg,#1F4E79,#2E75B6);border-radius:12px;padding:14px 18px;margin-bottom:10px;display:flex;align-items:center;gap:10px}
+.header h1{color:#fff;font-size:15px;font-weight:bold}
+.header p{color:#B5D4F4;font-size:11px;margin-top:2px}
+.tabs{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;margin-bottom:4px}
+.tabs2{display:grid;grid-template-columns:repeat(5,1fr);gap:4px;margin-bottom:10px}
+.tab{padding:7px 2px;border:1px solid #ccc;border-radius:8px;background:#fff;font-size:11px;cursor:pointer;color:#555;text-align:center;font-family:Tahoma,Arial}
+.tab.active{background:#1F4E79;color:#fff;border-color:#1F4E79}
+.section{display:none}.section.active{display:block}
+.card{background:#fff;border:1px solid #e0e0e0;border-radius:12px;padding:14px;margin-bottom:10px}
+.card-title{font-size:13px;font-weight:bold;color:#1F4E79;margin-bottom:10px;padding-bottom:7px;border-bottom:1px solid #eee}
+label{display:block;font-size:12px;color:#666;margin-bottom:3px;margin-top:9px}
+label:first-child{margin-top:0}
+select,input,textarea{width:100%;padding:8px 10px;border:1px solid #ccc;border-radius:8px;background:#fff;color:#333;font-size:13px;font-family:'Vazirmatn','Noto Naskh Arabic',Tahoma,'Arial Unicode MS',sans-serif}
+textarea{resize:vertical;min-height:60px}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.row3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px}
+.btn{width:100%;padding:11px;background:#1F4E79;color:#fff;border:none;border-radius:8px;font-size:14px;font-weight:bold;cursor:pointer;font-family:Tahoma,Arial;margin-top:12px}
+.btn-green{background:#70AD47}.btn-orange{background:#ED7D31}.btn-red{background:#C00000}.btn-purple{background:#7030A0}.btn-teal{background:#008080}
+.btn-sm{padding:7px 8px;border:none;border-radius:8px;font-size:11px;cursor:pointer;font-family:Tahoma,Arial;color:#fff;flex:1}
+.btn-add{padding:7px 12px;background:#70AD47;color:#fff;border:none;border-radius:8px;font-size:12px;cursor:pointer;font-family:Tahoma,Arial}
+.btn-del{padding:4px 8px;background:#e74c3c;color:#fff;border:none;border-radius:6px;font-size:11px;cursor:pointer}
+.btn-edit{padding:4px 8px;background:#ED7D31;color:#fff;border:none;border-radius:6px;font-size:11px;cursor:pointer}
+.toast{display:none;background:#70AD47;color:#fff;padding:9px 14px;border-radius:8px;font-size:13px;margin-bottom:10px;text-align:center}
+.stat-grid{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-bottom:10px}
+.stat-grid3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;margin-bottom:10px}
+.stat{background:#f5f7fa;border-radius:8px;padding:10px}
+.stat-label{font-size:10px;color:#888;margin-bottom:3px}
+.stat-val{font-size:13px;font-weight:bold;color:#333}
+.record{background:#fff;border:1px solid #e0e0e0;border-radius:8px;padding:10px;margin-bottom:7px}
+.rec-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:5px}
+.rec-title{font-size:12px;font-weight:bold;color:#222}
+.badge{font-size:10px;padding:2px 7px;border-radius:20px;font-family:Tahoma,Arial}
+.badge.sarpayi{background:#E1F5EE;color:#0F6E56}
+.badge.bastari{background:#E6F1FB;color:#185FA5}
+.badge.bastari_mavaqat{background:#FFF3E0;color:#E65100}
+.rec-row{display:flex;justify-content:space-between;font-size:11px;color:#888;margin-top:2px}
+.rec-row span:last-child{color:#333;font-weight:bold}
+.kasr{color:#A32D2D}.green{color:#0F6E56}
+.empty{text-align:center;padding:25px;color:#aaa;font-size:13px}
+.del-btn{background:none;border:none;color:#aaa;cursor:pointer;font-size:16px;padding:1px 5px}
+.bar-label{display:flex;justify-content:space-between;font-size:11px;color:#666;margin-bottom:2px}
+.bar-bg{background:#eee;border-radius:4px;height:7px;margin-bottom:9px}
+.bar-fill{height:7px;border-radius:4px}
+.list-item{display:flex;justify-content:space-between;align-items:center;padding:7px 9px;background:#f9f9f9;border-radius:6px;margin-bottom:5px;font-size:12px}
+.add-row{display:flex;gap:7px;margin-top:7px}
+.add-row input{flex:1}
+.stab{padding:7px 5px;border:1px solid #ccc;border-radius:8px;background:#fff;font-size:11px;cursor:pointer;color:#555;text-align:center;font-family:Tahoma,Arial}
+.stab.active{background:#2E75B6;color:#fff;border-color:#2E75B6}
+.stabs{display:flex;gap:5px;margin-bottom:10px;flex-wrap:wrap}
+.sub{display:none}.sub.active{display:block}
+.tbl-wrap{overflow-x:auto;margin-top:8px;max-width:100%;-webkit-overflow-scrolling:touch}
+table{width:100%;border-collapse:collapse;font-size:11px;min-width:320px}
+th{background:#1F4E79;color:#fff;padding:7px 5px;text-align:center;font-weight:bold;white-space:nowrap}
+td{padding:6px 5px;text-align:center;border-bottom:1px solid #eee;color:#333;white-space:nowrap}
+tr:nth-child(even) td{background:#f5f7fa}
+tr:hover td{background:#e8f0fe}
+.variz-card{background:#fff;border:1px solid #e0e0e0;border-radius:10px;padding:12px;margin-bottom:8px}
+.variz-header{display:flex;justify-content:space-between;align-items:center}
+.variz-bime{font-size:13px;font-weight:bold;color:#1F4E79}
+.variz-mablagh{font-size:14px;font-weight:bold;color:#0F6E56}
+.variz-mah{font-size:11px;color:#888;margin-top:3px}
+.export-row{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
+.sanad-card{background:#fff;border-right:4px solid #7030A0;border-radius:8px;padding:10px;margin-bottom:8px}
+.sanad-bakhsh{font-size:13px;font-weight:bold;color:#7030A0}
+.sanad-type{font-size:10px;padding:2px 8px;border-radius:20px;background:#F3E8FF;color:#7030A0}
+/* دفترچه تلفن */
+.tel-card{background:#fff;border:1px solid #e0e0e0;border-radius:10px;padding:12px;margin-bottom:8px}
+.tel-name{font-size:13px;font-weight:bold;color:#1F4E79}
+.tel-org{font-size:11px;color:#888}
+.tel-num{font-size:15px;font-weight:bold;color:#0F6E56;direction:ltr;text-align:left}
+.tel-actions{display:flex;gap:6px;margin-top:8px}
+/* تجمیعی */
+.tajmii-card{background:linear-gradient(135deg,#1F4E79,#2E75B6);border-radius:10px;padding:14px;margin-bottom:8px;color:#fff}
+.tajmii-title{font-size:13px;font-weight:bold;margin-bottom:8px;border-bottom:1px solid rgba(255,255,255,0.3);padding-bottom:6px}
+.tajmii-row{display:flex;justify-content:space-between;font-size:12px;margin-top:5px;opacity:0.9}
+.tajmii-row span:last-child{font-weight:bold;opacity:1}
+.filter-bar{display:flex;gap:6px;margin-bottom:10px;flex-wrap:wrap}
+.filter-bar select{flex:1;min-width:100px}
+.money-lbl{font-size:11px;color:#1F4E79;font-weight:bold;min-height:16px;margin-top:2px;margin-bottom:2px;direction:rtl}
+
+/* ===== بهینه‌سازی اندروید ===== */
+/* جلوگیری از zoom روی input در iOS/Android */
+select,input,textarea{font-size:13px!important;font-family:'Vazirmatn',Tahoma,Arial,sans-serif!important}
+/* safe area برای گوشی‌های notch‌دار */
+.app{padding:env(safe-area-inset-top,10px) env(safe-area-inset-right,10px) env(safe-area-inset-bottom,10px) env(safe-area-inset-left,10px);padding-top:max(10px,env(safe-area-inset-top));padding-bottom:max(60px,env(safe-area-inset-bottom))}
+/* بهبود لمس دکمه‌ها */
+.btn,.tab,.stab,.btn-sm,.btn-add,.btn-del,.btn-edit{min-height:44px;-webkit-tap-highlight-color:rgba(0,0,0,0.1);touch-action:manipulation}
+.tab{min-height:40px;padding:8px 2px}
+/* بهبود اسکرول */
+html,body{-webkit-overflow-scrolling:touch;overflow-x:hidden}
+/* انتخاب متن راحت‌تر */
+input,textarea{-webkit-user-select:text;user-select:text}
+/* جلوگیری از callout منو */
+button,a{-webkit-touch-callout:none}
+/* بهتر شدن نمایش جدول در موبایل */
+.tbl-wrap{-webkit-overflow-scrolling:touch}
+/* فونت بزرگتر برای خوانایی */
+body{font-size:13px}
+.rec-title{font-size:12px}
+/* بهبود مودال‌ها برای موبایل */
+#editModal > div,#welcomeModal > div,#missingModal > div{margin-top:max(40px,env(safe-area-inset-top));max-height:85vh;overflow-y:auto}
+/* بهبود badge ها */
+.badge{font-size:11px;padding:3px 9px}
+/* اسکرول نرم‌تر */
+*{-webkit-tap-highlight-color:transparent}
+/* سایز آیکون‌ها */
+.del-btn{min-height:32px;min-width:32px}
+/* بهبود toast */
+.toast{font-size:14px;padding:12px 16px}
+/* بهتر شدن کارت‌ها */
+.card{padding:16px}
+/* خروجی اکسل و PDF - دکمه بزرگتر */
+.export-row .btn-sm{min-height:44px;font-size:12px;padding:10px 8px}
+</style>
+</head>
+<body>
+<div class="app">
+  <div id="syncStatus" style="display:none;background:#1F4E79;color:#fff;padding:6px 12px;border-radius:8px;font-size:12px;text-align:center;margin-bottom:6px"></div>
+<div class="header">
+    <div style="font-size:26px">🏥</div>
+    <div>
+      <h1>مدیریت درآمد بیمه</h1>
+      <p id="headerName">بیمارستان امام خمینی بهشهر</p>
+    </div>
+  </div>
+
+  <div class="tabs">
+    <div class="tab active" onclick="showTab('sabt')">➕ ثبت</div>
+    <div class="tab" onclick="showTab('arjaee')">🔄 ارجاعی</div>
+    <div class="tab" onclick="showTab('variz')">💰 واریزی</div>
+    <div class="tab" onclick="showTab('sanad')">📦 سند</div>
+  </div>
+  <div class="tabs2">
+    <div class="tab" onclick="showTab('jadval')">📋 جدول</div>
+    <div class="tab" onclick="showTab('gozaresh')">📊 گزارش</div>
+    <div class="tab" onclick="showTab('daneshgah')">🎓 دانشگاه</div>
+    <div class="tab" onclick="showTab('daftar')">📞 دفترچه</div>
+    <div class="tab" onclick="showTab('tanzim')">⚙️ تنظیمات</div>
+  </div>
+
+  <!-- SABT -->
+  <div id="sabt" class="section active">
+    <div id="toast" class="toast">✓ ذخیره شد</div>
+    <div class="card">
+      <div class="card-title">📝 ثبت صورتحساب بیمه</div>
+      <label>نوع بیمه</label><select id="bime"></select>
+      <label>نوع پرونده</label>
+      <select id="nooParvande">
+        <option value="">انتخاب...</option>
+        <option value="sarpayi">سرپایی</option>
+        <option value="bastari">بستری</option>
+        <option value="bastari_mavaqat">بستری موقت</option>
+      </select>
+      <div class="row2">
+        <div><label>ماه ارسال</label>
+        <select id="mahErsali"><option value="">انتخاب...</option>
+        <option>فروردین</option><option>اردیبهشت</option><option>خرداد</option>
+        <option>تیر</option><option>مرداد</option><option>شهریور</option>
+        <option>مهر</option><option>آبان</option><option>آذر</option>
+        <option>دی</option><option>بهمن</option><option>اسفند</option></select></div>
+        <div><label>سال</label>
+        <select id="sal"><option>1400</option><option>1401</option><option>1402</option><option>1403</option><option selected>1404</option><option>1405</option><option>1406</option><option>1407</option><option>1408</option><option>1409</option><option>1410</option></select></div>
+      </div>
+      <div class="row2">
+        <div><label>مبلغ ارسالی</label><input type="text" inputmode="numeric" id="ersali" placeholder="0" oninput="fmtInput(this,'ersali_lbl',calcKasorat)"><div id="ersali_lbl" class="money-lbl"></div></div>
+        <div><label>صورتحساب جاری</label><input type="text" inputmode="numeric" id="pardakhti" placeholder="0" oninput="fmtInput(this,'pardakhti_lbl',calcKasorat)"><div id="pardakhti_lbl" class="money-lbl"></div></div>
+      </div>
+      <label>کسورات (خودکار = جاری − ارسالی)</label>
+      <div style="background:#FFF3E0;border:1px solid #FFB74D;border-radius:8px;padding:10px;margin-top:3px">
+        <div style="display:flex;justify-content:space-between;align-items:center">
+          <span style="font-size:13px;font-weight:bold;color:#E65100" id="kasorat_auto_display">۰</span>
+          <span style="font-size:10px;color:#aaa">محاسبه خودکار</span>
+        </div>
+        <div id="kasorat_lbl" class="money-lbl" style="color:#E65100"></div>
+        <input type="hidden" id="kasorat">
+      </div>
+      <label style="margin-top:10px">کسورات دوم (دستی)</label>
+      <input type="text" inputmode="numeric" id="kasorat2" placeholder="0" oninput="fmtInput(this,'kasorat2_lbl')">
+      <div id="kasorat2_lbl" class="money-lbl"></div>
+      <label>توضیحات</label><input type="text" id="tozih" placeholder="اختیاری">
+
+      <!-- بارگزاری مستند / دوربین - ثبت صورتحساب -->
+      <div style="margin-top:12px">
+        <label style="margin-bottom:6px">📎 بارگزاری مستند (عکس یا فایل)</label>
+        <div style="display:flex;gap:8px;margin-bottom:8px">
+          <button onclick="triggerFile('sabtFile1')" style="flex:1;padding:9px;background:#2E75B6;color:#fff;border-radius:8px;font-size:12px;cursor:pointer;font-family:Tahoma,Arial;text-align:center;border:none">📁 انتخاب فایل</button><input type="file" id="sabtFile1" accept="image/*,application/pdf" multiple style="display:none" onchange="handleFileSelectFor(this,'sabt')">
+          <button onclick="triggerCamera('sabtCam5')" style="flex:1;padding:9px;background:#008080;color:#fff;border-radius:8px;font-size:12px;cursor:pointer;font-family:Tahoma,Arial;text-align:center;border:none">📷 دوربین</button><input type="file" id="sabtCam5" accept="image/*" capture="environment" style="display:none" onchange="handleFileSelectFor(this,'sabt')">
+        </div>
+        <div id="sabtPreviewList" style="display:flex;flex-wrap:wrap;gap:8px;margin-top:6px"></div>
+      </div>
+
+      <button class="btn" onclick="saveRecord()">💾 ذخیره</button>
+    </div>
+    <div class="card">
+      <div class="card-title">📋 آخرین ثبت‌ها</div>
+      <div id="lastRecords"></div>
+    </div>
+  </div>
+
+  <!-- ARJAEE -->
+  <div id="arjaee" class="section">
+    <div id="toast2" class="toast">✓ ارجاعی ذخیره شد</div>
+    <div class="card">
+      <div class="card-title">🔄 ثبت ارجاعی</div>
+      <label>نام بیمارستان مقصد</label><select id="bimarestan"></select>
+      <label>نوع پرونده</label>
+      <select id="nooArjaee">
+        <option value="">انتخاب...</option>
+        <option value="sarpayi">سرپایی</option>
+        <option value="bastari">بستری</option>
+        <option value="bastari_mavaqat">بستری موقت</option>
+      </select>
+      <div class="row2">
+        <div><label>ماه ارسال</label>
+        <select id="mahArjaee"><option value="">انتخاب...</option>
+        <option>فروردین</option><option>اردیبهشت</option><option>خرداد</option>
+        <option>تیر</option><option>مرداد</option><option>شهریور</option>
+        <option>مهر</option><option>آبان</option><option>آذر</option>
+        <option>دی</option><option>بهمن</option><option>اسفند</option></select></div>
+        <div><label>سال</label>
+        <select id="salArjaee"><option>1400</option><option>1401</option><option>1402</option><option>1403</option><option selected>1404</option><option>1405</option><option>1406</option><option>1407</option><option>1408</option><option>1409</option><option>1410</option></select></div>
+      </div>
+      <div class="row2">
+        <div><label>مبلغ ارسالی</label><input type="text" inputmode="numeric" id="ersaliArjaee" placeholder="0" oninput="fmtInput(this,'ersaliA_lbl')"><div id="ersaliA_lbl" class="money-lbl"></div></div>
+        <div><label>صورتحساب جاری</label><input type="text" inputmode="numeric" id="pardakhtiArjaee" placeholder="0" oninput="fmtInput(this,'pardakhtiA_lbl')"><div id="pardakhtiA_lbl" class="money-lbl"></div></div>
+      </div>
+      <label>کسورات</label><input type="text" inputmode="numeric" id="kasoratArjaee" placeholder="0" oninput="fmtInput(this,'kasoratA_lbl')"><div id="kasoratA_lbl" class="money-lbl"></div>
+      <label>توضیحات</label><input type="text" id="tozihArjaee" placeholder="اختیاری">
+
+      <!-- بارگزاری مستند / دوربین - ثبت ارجاعی -->
+      <div style="margin-top:12px">
+        <label style="margin-bottom:6px">📎 بارگزاری مستند (عکس یا فایل)</label>
+        <div style="display:flex;gap:8px;margin-bottom:8px">
+          <button onclick="triggerFile('arjaeeFile2')" style="flex:1;padding:9px;background:#2E75B6;color:#fff;border-radius:8px;font-size:12px;cursor:pointer;font-family:Tahoma,Arial;text-align:center;border:none">📁 انتخاب فایل</button><input type="file" id="arjaeeFile2" accept="image/*,application/pdf" multiple style="display:none" onchange="handleFileSelectFor(this,'arjaee')">
+          <button onclick="triggerCamera('arjaeeCam6')" style="flex:1;padding:9px;background:#008080;color:#fff;border-radius:8px;font-size:12px;cursor:pointer;font-family:Tahoma,Arial;text-align:center;border:none">📷 دوربین</button><input type="file" id="arjaeeCam6" accept="image/*" capture="environment" style="display:none" onchange="handleFileSelectFor(this,'arjaee')">
+        </div>
+        <div id="arjaeePreviewList" style="display:flex;flex-wrap:wrap;gap:8px;margin-top:6px"></div>
+      </div>
+
+      <button class="btn" onclick="saveArjaee()">💾 ذخیره</button>
+    </div>
+    <div class="card">
+      <div class="card-title">📋 سوابق ارجاعی</div>
+      <div id="arjaeeList"></div>
+    </div>
+  </div>
+
+  <!-- VARIZ -->
+  <div id="variz" class="section">
+    <div id="toast3" class="toast">✓ واریزی ذخیره شد</div>
+    <div class="card">
+      <div class="card-title">💰 ثبت واریزی بیمه</div>
+      <label>نوع بیمه</label><select id="varizBime"></select>
+      <div class="row2">
+        <div><label>ماه واریز</label>
+        <select id="varizMah"><option value="">انتخاب...</option>
+        <option>فروردین</option><option>اردیبهشت</option><option>خرداد</option>
+        <option>تیر</option><option>مرداد</option><option>شهریور</option>
+        <option>مهر</option><option>آبان</option><option>آذر</option>
+        <option>دی</option><option>بهمن</option><option>اسفند</option></select></div>
+        <div><label>سال</label>
+        <select id="varizSal"><option>1400</option><option>1401</option><option>1402</option><option>1403</option><option selected>1404</option><option>1405</option><option>1406</option><option>1407</option><option>1408</option><option>1409</option><option>1410</option></select></div>
+      </div>
+      <label>مبلغ واریزی (ریال)</label><input type="text" inputmode="numeric" id="varizMablagh" placeholder="0" oninput="fmtInput(this,'varizM_lbl')"><div id="varizM_lbl" class="money-lbl"></div>
+      <div style="background:#EEF5FF;border-radius:8px;padding:10px;margin-top:10px">
+        <div style="font-size:12px;font-weight:bold;color:#1F4E79;margin-bottom:6px">📅 این واریزی بابت عملکرد کدام دوره؟</div>
+        <div class="row2">
+          <div><label>ماه عملکرد</label>
+          <select id="varizAmalMah"><option value="">انتخاب...</option>
+          <option>فروردین</option><option>اردیبهشت</option><option>خرداد</option>
+          <option>تیر</option><option>مرداد</option><option>شهریور</option>
+          <option>مهر</option><option>آبان</option><option>آذر</option>
+          <option>دی</option><option>بهمن</option><option>اسفند</option></select></div>
+          <div><label>سال عملکرد</label>
+          <select id="varizAmalSal"><option>1400</option><option>1401</option><option>1402</option><option>1403</option><option selected>1404</option><option>1405</option><option>1406</option><option>1407</option><option>1408</option><option>1409</option><option>1410</option></select></div>
+        </div>
+      </div>
+      <label>شماره سند/فیش</label><input type="text" id="varizFish" placeholder="اختیاری">
+      <label>توضیحات</label><input type="text" id="varizTozih" placeholder="اختیاری">
+
+      <!-- بارگزاری مستند / دوربین - ثبت واریزی -->
+      <div style="margin-top:12px">
+        <label style="margin-bottom:6px">📎 بارگزاری مستند (عکس یا فایل)</label>
+        <div style="display:flex;gap:8px;margin-bottom:8px">
+          <button onclick="triggerFile('varizFile3')" style="flex:1;padding:9px;background:#2E75B6;color:#fff;border-radius:8px;font-size:12px;cursor:pointer;font-family:Tahoma,Arial;text-align:center;border:none">📁 انتخاب فایل</button><input type="file" id="varizFile3" accept="image/*,application/pdf" multiple style="display:none" onchange="handleFileSelectFor(this,'variz')">
+          <button onclick="triggerCamera('varizCam7')" style="flex:1;padding:9px;background:#008080;color:#fff;border-radius:8px;font-size:12px;cursor:pointer;font-family:Tahoma,Arial;text-align:center;border:none">📷 دوربین</button><input type="file" id="varizCam7" accept="image/*" capture="environment" style="display:none" onchange="handleFileSelectFor(this,'variz')">
+        </div>
+        <div id="varizPreviewList" style="display:flex;flex-wrap:wrap;gap:8px;margin-top:6px"></div>
+      </div>
+
+      <button class="btn btn-green" onclick="saveVariz()">💰 ذخیره واریزی</button>
+    </div>
+    <div class="card">
+      <div class="card-title">📊 آخرین واریزی هر بیمه</div>
+      <div id="varizList"></div>
+    </div>
+  </div>
+
+  <!-- SANAD -->
+  <div id="sanad" class="section">
+    <div id="toast4" class="toast">✓ سند ثبت شد</div>
+    <div class="card">
+      <div class="card-title">📦 ثبت تحویل سند از بخش</div>
+      <label>نام بخش</label><select id="sanadBakhsh"></select>
+      <label>نوع سند</label>
+      <select id="sanadNoo" onchange="showSanadZir()">
+        <option value="">انتخاب...</option>
+        <option value="arjaee">ارجاعی</option>
+        <option value="takmili">تکمیلی</option>
+        <option value="sarpayi">سرپایی</option>
+        <option value="bastari">بستری</option>
+        <option value="bastari_mavaqat">بستری موقت</option>
+        <option value="saayer">سایر</option>
+      </select>
+      <div id="sanadZirDiv" style="display:none">
+        <label>نام سند (مثال: تکمیلی ملت، بانک کشاورزی...)</label>
+        <select id="sanadZir">
+          <option value="">انتخاب نام سند...</option>
+        </select>
+        <div style="display:flex;gap:6px;margin-top:5px">
+          <input type="text" id="sanadZirNew" placeholder="نام سند جدید..." style="flex:1">
+          <button type="button" class="btn-add" onclick="addSanadName()">+ افزودن</button>
+        </div>
+      </div>
+      <div class="row2">
+        <div><label>مربوط به ماه</label>
+        <select id="sanadMah"><option value="">انتخاب...</option>
+        <option>فروردین</option><option>اردیبهشت</option><option>خرداد</option>
+        <option>تیر</option><option>مرداد</option><option>شهریور</option>
+        <option>مهر</option><option>آبان</option><option>آذر</option>
+        <option>دی</option><option>بهمن</option><option>اسفند</option></select></div>
+        <div><label>سال</label>
+        <select id="sanadSal"><option>1400</option><option>1401</option><option>1402</option><option>1403</option><option selected>1404</option><option>1405</option><option>1406</option><option>1407</option><option>1408</option><option>1409</option><option>1410</option></select></div>
+      </div>
+      <label>تاریخ تحویل</label><input type="text" id="sanadTarikh" placeholder="مثال: ۱۴۰۴/۰۳/۱۵">
+      <label>تعداد اسناد</label><input type="number" id="sanadTedad" placeholder="0">
+      <label>توضیحات</label><input type="text" id="sanadTozih" placeholder="اختیاری">
+
+      <!-- بارگزاری مستند / دوربین -->
+      <div style="margin-top:12px">
+        <label style="margin-bottom:6px">📎 بارگزاری مستند (عکس یا فایل)</label>
+        <div style="display:flex;gap:8px;margin-bottom:8px">
+          <button onclick="triggerFile('sanadFile4')" style="flex:1;padding:9px;background:#2E75B6;color:#fff;border-radius:8px;font-size:12px;cursor:pointer;font-family:Tahoma,Arial;text-align:center;border:none">📁 انتخاب فایل</button><input type="file" id="sanadFile4" accept="image/*,application/pdf" multiple style="display:none" onchange="handleFileSelectFor(this,'sanad')">
+          <button onclick="triggerCamera('sanadCam8')" style="flex:1;padding:9px;background:#008080;color:#fff;border-radius:8px;font-size:12px;cursor:pointer;font-family:Tahoma,Arial;text-align:center;border:none">📷 دوربین</button><input type="file" id="sanadCam8" accept="image/*" capture="environment" style="display:none" onchange="handleFileSelectFor(this,'sanad')">
+        </div>
+        <!-- پیش‌نمایش تصاویر -->
+        <div id="sanadPreviewList" style="display:flex;flex-wrap:wrap;gap:8px;margin-top:6px"></div>
+      </div>
+
+      <button class="btn btn-purple" onclick="saveSanad()">📦 ثبت تحویل سند</button>
+    </div>
+    <div class="card">
+      <div class="card-title">📋 سوابق تحویل اسناد</div>
+      <div id="sanadList"></div>
+    </div>
+  </div>
+
+  <!-- JADVAL -->
+  <div id="jadval" class="section">
+    <div class="card">
+      <div class="card-title">📋 جدول اسناد به تفکیک سازمان</div>
+      <div class="filter-bar">
+        <select id="jFilterBime" onchange="renderJadval()">
+          <option value="">همه سازمان‌ها</option>
+        </select>
+        <select id="jFilterMah" onchange="renderJadval()">
+          <option value="">همه ماه‌ها</option>
+          <option>فروردین</option><option>اردیبهشت</option><option>خرداد</option>
+          <option>تیر</option><option>مرداد</option><option>شهریور</option>
+          <option>مهر</option><option>آبان</option><option>آذر</option>
+          <option>دی</option><option>بهمن</option><option>اسفند</option>
+        </select>
+        <select id="jFilterSal" onchange="renderJadval()">
+          <option value="">همه سال‌ها</option>
+          <option>1400</option><option>1401</option><option>1402</option><option>1403</option><option>1404</option><option>1405</option><option>1406</option><option>1407</option><option>1408</option><option>1409</option><option>1410</option>
+        </select>
+      </div>
+      <div class="tbl-wrap">
+        <table>
+          <thead><tr>
+            <th>سازمان</th><th>نوع</th><th>ماه</th><th>ارسالی</th><th>جاری</th><th>کسر</th><th>واریزی</th><th>ویرایش</th>
+          </tr></thead>
+          <tbody id="jadvalBody"></tbody>
+        </table>
+      </div>
+      <div id="jadvalTotal" style="margin-top:8px;font-size:12px;color:#555;text-align:center;padding:8px;background:#f5f7fa;border-radius:8px"></div>
+    </div>
+    <!-- مودال ویرایش -->
+    <div id="editModal" style="display:none;position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,0.5);z-index:999;direction:rtl">
+      <div style="background:#fff;margin:10% auto;max-width:440px;border-radius:12px;padding:20px;margin-top:60px">
+        <div style="font-size:14px;font-weight:bold;color:#1F4E79;margin-bottom:12px">✏️ ویرایش رکورد</div>
+        <input type="hidden" id="editId">
+        <label>مبلغ ارسالی</label><input type="number" id="editErsali">
+        <label>صورتحساب جاری</label><input type="number" id="editPardakhti">
+        <label>کسورات</label><input type="number" id="editKasorat">
+        <label>توضیحات</label><input type="text" id="editTozih">
+        <div style="display:flex;gap:8px;margin-top:12px">
+          <button onclick="saveEdit()" style="flex:1;padding:10px;background:#70AD47;color:#fff;border:none;border-radius:8px;cursor:pointer;font-family:Tahoma,Arial">💾 ذخیره</button>
+          <button onclick="document.getElementById('editModal').style.display='none'" style="flex:1;padding:10px;background:#aaa;color:#fff;border:none;border-radius:8px;cursor:pointer;font-family:Tahoma,Arial">انصراف</button>
+          <button onclick="deleteFromEdit()" style="flex:1;padding:10px;background:#C00000;color:#fff;border:none;border-radius:8px;cursor:pointer;font-family:Tahoma,Arial">🗑 حذف</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- GOZARESH -->
+  <div id="gozaresh" class="section">
+    <div class="stabs">
+      <div class="stab active" onclick="showSub('gb',0)">تجمیعی</div>
+      <div class="stab" onclick="showSub('gorg',1)">هر سازمان</div>
+      <div class="stab" onclick="showSub('gv',2)">واریزی</div>
+      <div class="stab" onclick="showSub('ga',3)">ارجاعی</div>
+    </div>
+
+    <!-- تجمیعی -->
+    <div id="gb" class="sub active">
+      <div class="tajmii-card">
+        <div class="tajmii-title">📊 خلاصه کل تا این لحظه</div>
+        <div id="tajmiiMain"></div>
+      </div>
+      <div class="card">
+        <div style="font-size:12px;font-weight:bold;margin-bottom:10px">کسورات به تفکیک سازمان</div>
+        <div id="barChart"></div>
+      </div>
+    </div>
+
+    <!-- هر سازمان -->
+    <div id="gorg" class="sub">
+      <div class="filter-bar">
+        <select id="gFilterBime" onchange="renderOrgReport()">
+          <option value="">انتخاب سازمان...</option>
+        </select>
+      </div>
+      <div id="orgReport"></div>
+    </div>
+
+    <!-- واریزی -->
+    <div id="gv" class="sub">
+      <div class="stat-grid" id="statsV"></div>
+      <div class="card">
+        <div style="font-size:12px;font-weight:bold;margin-bottom:10px">واریزی به تفکیک سازمان</div>
+        <div id="barChartV"></div>
+      </div>
+      <div id="varizDetailList"></div>
+    </div>
+
+    <!-- ارجاعی -->
+    <div id="ga" class="sub">
+      <div class="stat-grid" id="statsA"></div>
+      <div class="card">
+        <div style="font-size:12px;font-weight:bold;margin-bottom:10px">ارجاعی به تفکیک بیمارستان</div>
+        <div id="barChartA"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- DANESHGAH -->
+  <div id="daneshgah" class="section">
+    <div class="card">
+      <div class="card-title">🎓 گزارش دانشگاه — انتخاب ماه و سال</div>
+      <div class="row2">
+        <div><label>ماه</label>
+        <select id="dgMah" onchange="renderDaneshgah()">
+          <option value="">همه ماه‌ها</option>
+          <option>فروردین</option><option>اردیبهشت</option><option>خرداد</option>
+          <option>تیر</option><option>مرداد</option><option>شهریور</option>
+          <option>مهر</option><option>آبان</option><option>آذر</option>
+          <option>دی</option><option>بهمن</option><option>اسفند</option>
+        </select></div>
+        <div><label>سال</label>
+        <select id="dgSal" onchange="renderDaneshgah()">
+          <option value="">همه سال‌ها</option>
+          <option>1400</option><option>1401</option><option>1402</option><option>1403</option><option selected>1404</option><option>1405</option><option>1406</option><option>1407</option><option>1408</option><option>1409</option><option>1410</option>
+        </select></div>
+      </div>
+    </div>
+
+    <!-- گزارش ۱: واریزی / جاری × ۱۰۰ -->
+    <div class="card">
+      <div class="card-title" style="color:#0F6E56">💰 گزارش ۱ — نسبت وصول (واریزی ÷ جاری × ۱۰۰)</div>
+      <div style="font-size:11px;color:#888;margin-bottom:10px">واریزی دریافتی هر سازمان تقسیم بر صورتحساب جاری آن ماه ضربدر ۱۰۰</div>
+      <div id="dgReport1"></div>
+    </div>
+
+    <!-- گزارش ۲: کسورات / ارسالی × ۱۰۰ -->
+    <div class="card">
+      <div class="card-title" style="color:#A32D2D">📉 گزارش ۲ — نسبت کسورات (کسورات ÷ ارسالی × ۱۰۰)</div>
+      <div style="font-size:11px;color:#888;margin-bottom:10px">کسورات هر سازمان تقسیم بر مبلغ ارسالی آن ماه ضربدر ۱۰۰</div>
+      <div id="dgReport2"></div>
+    </div>
+
+    <!-- گزارش ۳: جمع همه بیمه‌ها -->
+    <div class="card">
+      <div class="card-title" style="color:#7030A0">📊 گزارش ۳ — جمع کل همه سازمان‌ها</div>
+      <div style="font-size:11px;color:#888;margin-bottom:10px">درصد وصول و کسورات به صورت یکجا برای همه سازمان‌ها در دوره انتخابی</div>
+      <div id="dgReport3"></div>
+    </div>
+
+    <!-- گزارش ۴: کسورات و ارسالی تقسیم بر شناسایی -->
+    <div class="card">
+      <div class="card-title" style="color:#008080">📐 گزارش ۴ — نسبت به شناسایی (÷ شناسایی × ۱۰۰)</div>
+      <div style="font-size:11px;color:#888;margin-bottom:10px">کسورات و ارسالی هر سازمان تقسیم بر صورتحساب شناسایی‌شده ضربدر ۱۰۰</div>
+      <div id="dgReport4"></div>
+    </div>
+  </div>
+
+  <!-- DAFTAR -->
+  <div id="daftar" class="section">
+    <div id="toast5" class="toast">✓ مخاطب ذخیره شد</div>
+    <div class="card">
+      <div class="card-title">📞 افزودن مخاطب</div>
+      <label>نام سازمان/بیمه</label>
+      <select id="telBime">
+        <option value="">انتخاب یا تایپ سازمان...</option>
+      </select>
+      <label>نام مخاطب</label><input type="text" id="telName" placeholder="مثال: آقای محمدی - رابط تأمین">
+      <label>شماره تلفن</label><input type="tel" id="telNum" placeholder="مثال: 09121234567" dir="ltr">
+      <label>سمت</label><input type="text" id="telSamt" placeholder="مثال: کارشناس کسورات">
+      <label>یادداشت</label><textarea id="telNote" placeholder="اختیاری"></textarea>
+      <button class="btn btn-teal" onclick="saveTel()">📞 ذخیره مخاطب</button>
+    </div>
+    <div class="card">
+      <div class="card-title">📋 دفترچه تلفن سازمان‌ها</div>
+      <div class="filter-bar">
+        <select id="telFilter" onchange="renderTelList()">
+          <option value="">همه سازمان‌ها</option>
+        </select>
+      </div>
+      <div id="telList"></div>
+    </div>
+  </div>
+
+  <!-- TANZIM -->
+  <div id="tanzim" class="section">
+    <div class="card">
+      <div class="card-title">👤 نام کاربری</div>
+      <input type="text" id="userNameInput" placeholder="نام کاربری خود را وارد کنید...">
+      <button class="btn btn-purple" onclick="saveUserName()" style="margin-top:8px">💾 ذخیره نام کاربری</button>
+      <div id="userNameMsg" style="display:none;background:#f3e8ff;padding:8px;border-radius:8px;font-size:12px;color:#7030A0;margin-top:6px"></div>
+    </div>
+    <div class="card">
+      <div class="card-title">🏥 نام بیمارستان</div>
+      <input type="text" id="hospitalName" placeholder="نام بیمارستان...">
+      <button class="btn btn-green" onclick="saveHospName()" style="margin-top:8px">💾 ذخیره</button>
+    </div>
+    <div class="card">
+      <div class="card-title">➕ مدیریت بیمه/سازمان‌ها</div>
+      <div id="bimeListUI"></div>
+      <div class="add-row"><input type="text" id="newBime" placeholder="نام بیمه/سازمان جدید..."><button class="btn-add" onclick="addBime()">+ افزودن</button></div>
+    </div>
+    <div class="card">
+      <div class="card-title">🏥 بیمارستان‌های ارجاعی</div>
+      <div id="bimarestanListUI"></div>
+      <div class="add-row"><input type="text" id="newBimarestan" placeholder="نام بیمارستان..."><button class="btn-add" onclick="addBimarestan()">+ افزودن</button></div>
+    </div>
+    <div class="card">
+      <div class="card-title">📄 مدیریت نام اسناد</div>
+      <div id="sanadNameListUI"></div>
+      <div class="add-row"><input type="text" id="newSanadName" placeholder="مثال: تکمیلی ملت، بانک کشاورزی..."><button class="btn-add" onclick="addSanadNameFromTanzim()">+ افزودن</button></div>
+    </div>
+    <div class="card">
+      <div class="card-title">🏢 مدیریت بخش‌ها</div>
+      <div id="bakhshListUI"></div>
+      <div class="add-row"><input type="text" id="newBakhsh" placeholder="نام بخش..."><button class="btn-add" onclick="addBakhsh()">+ افزودن</button></div>
+    </div>
+    <div class="card">
+      <div class="card-title">📤 خروجی کامل</div>
+      <div class="export-row">
+        <button class="btn-sm" style="background:#1D6F42" onclick="exportExcel()">📊 Excel</button>
+        <button class="btn-sm" style="background:#C00000" onclick="exportPDF()">📄 PDF</button>
+        <button class="btn-sm" style="background:#2E75B6" onclick="shareData()">📱 اشتراک</button>
+        <button class="btn-sm" style="background:#555" onclick="exportJSON()">💾 پشتیبان</button>
+      </div>
+      <button onclick="triggerImport()" style="display:block;width:100%;margin:8px 0;padding:10px;background:#ED7D31;color:#fff;border-radius:8px;font-size:13px;font-weight:bold;cursor:pointer;font-family:Tahoma,Arial;text-align:center;border:none">📥 بازیابی از فایل</button><input type="file" id="importFile" accept=".json,application/json" style="display:none" onchange="importJSON()">
+      <div id="exportMsg" style="display:none;background:#e8f5e9;padding:10px;border-radius:8px;font-size:12px;color:#2e7d32;margin-top:8px"></div>
+    </div>
+    <div class="card">
+      <div class="card-title">🔄 مدیریت آپدیت</div>
+      <div style="display:flex;justify-content:space-between;align-items:center;background:#f5f7fa;border-radius:8px;padding:10px;margin-bottom:10px">
+        <span style="font-size:12px;color:#555">نسخه فعلی برنامه</span>
+        <span style="font-size:13px;font-weight:bold;color:#1F4E79" id="currentVerDisplay"></span>
+      </div>
+      <button class="btn btn-purple" onclick="document.getElementById('adminUpdateModal').style.display='flex'">📤 آپلود نسخه جدید</button>
+      <button class="btn" onclick="checkForUpdate()" style="margin-top:8px;background:#2E75B6">🔍 بررسی آپدیت</button>
+    </div>
+    <div class="card">
+      <div class="card-title">📱 مجوزها و دوربین</div>
+      <div style="background:#E8F5E9;border-radius:8px;padding:12px;font-size:12px;color:#2e7d32;line-height:2;margin-bottom:12px">
+        ✅ دوربین و آپلود فایل از طریق <strong>دوربین گوشی</strong> کار می‌کنند<br>
+        نیازی به مجوز جداگانه نیست — فقط دکمه 📷 را بزنید
+      </div>
+
+      <div id="cameraTestMsg" style="display:none;margin-top:8px;padding:10px;border-radius:8px;font-size:12px"></div>
+    </div>
+      <div class="card-title" style="color:#C00000">⚠️ حذف همه داده‌ها</div>
+      <button class="btn btn-red" onclick="clearAll()">🗑 پاک کردن همه</button>
+    </div>
+  </div>
+</div>
+
+<!-- مودال خوش‌آمدگویی -->
+<div id="welcomeModal" style="display:none;position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,0.6);z-index:10000;direction:rtl;align-items:center;justify-content:center;flex-direction:column">
+  <div style="background:#fff;border-radius:16px;padding:24px 20px;max-width:380px;width:93%;text-align:center;box-shadow:0 8px 32px rgba(0,0,0,0.3)">
+    <div style="font-size:40px;margin-bottom:10px">🏥</div>
+    <div style="font-size:16px;font-weight:bold;color:#1F4E79;margin-bottom:6px" id="welcomeTitle">سلام همکار عزیز حسابداری من</div>
+    <div style="font-size:14px;color:#2E75B6;margin-bottom:4px">خوش اومدی 🌸</div>
+    <div style="font-size:12px;color:#555;margin-top:8px;line-height:1.8;background:#f0f7ff;padding:10px;border-radius:8px">لطفاً در ثبت اطلاعات دقت کامل رو انجام بده</div>
+    <button onclick="closeWelcome()" style="margin-top:14px;width:100%;padding:11px;background:#1F4E79;color:#fff;border:none;border-radius:8px;font-size:14px;font-weight:bold;cursor:pointer;font-family:Tahoma,Arial">ورود به برنامه ✅</button>
+  </div>
+</div>
+
+<!-- مودال هشدار آیتم‌های ناقص -->
+<div id="missingModal" style="display:none;position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,0.6);z-index:9999;direction:rtl;align-items:center;justify-content:center">
+  <div style="background:#fff;border-radius:16px;padding:20px;max-width:400px;width:93%;max-height:85vh;overflow-y:auto;box-shadow:0 8px 32px rgba(0,0,0,0.3)">
+    <div style="font-size:14px;font-weight:bold;color:#C00000;margin-bottom:10px">⚠️ هشدار — آیتم‌های ثبت‌نشده</div>
+    <div id="missingList" style="font-size:12px;line-height:2"></div>
+    <div style="display:flex;gap:8px;margin-top:14px">
+      <button onclick="closeMissingModal(false)" style="flex:2;padding:10px;background:#1F4E79;color:#fff;border:none;border-radius:8px;cursor:pointer;font-family:Tahoma,Arial;font-size:13px">متوجه شدم ✅</button>
+      <button onclick="closeMissingModal(true)" style="flex:1;padding:10px;background:#888;color:#fff;border:none;border-radius:8px;cursor:pointer;font-family:Tahoma,Arial;font-size:11px">عدم نمایش ۴۸ ساعت</button>
+    </div>
+  </div>
+</div>
+
+
+
+<script>
+var SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbypQKCXGekfMwDQX7KIXcJ4D8nTn1Q35yy6s05U_Z1yLbc7Gmn3CGXBHTZlB6xfFgPmjQ/exec';
+
+var _syncTimeout = null;
+
+function syncToSheet() {
+  if (!SCRIPT_URL) return;
+  clearTimeout(_syncTimeout);
+  _syncTimeout = setTimeout(function() {
+    var data = {
+      action: 'save',
+      records: records, arjaeeRec: arjaeeRec, varizRec: varizRec,
+      sanadRec: sanadRec, telRec: telRec, bimeList: bimeList,
+      bimarestanList: bimarestanList, bakhshList: bakhshList,
+      sanadNameList: sanadNameList, hospName: hospName
+    };
+    showSyncStatus('⏳ در حال ذخیره...');
+    fetch(SCRIPT_URL, {method:'POST', body:JSON.stringify(data)})
+    .then(function(r){return r.json();})
+    .then(function(res){showSyncStatus(res.ok?'✅ ذخیره شد':'❌ خطا');})
+    .catch(function(){showSyncStatus('⚠️ آفلاین');});
+  }, 1000);
+}
+
+function loadFromSheet(cb) {
+  if (!SCRIPT_URL) { if(cb) cb(); return; }
+  showSyncStatus('⏳ بارگذاری...');
+  fetch(SCRIPT_URL + '?action=load')
+  .then(function(r){return r.json();})
+  .then(function(res){
+    if(res.ok && res.data) {
+      var d=res.data;
+      if(d.records) records=d.records;
+      if(d.arjaeeRec) arjaeeRec=d.arjaeeRec;
+      if(d.varizRec) varizRec=d.varizRec;
+      if(d.sanadRec) sanadRec=d.sanadRec;
+      if(d.telRec) telRec=d.telRec;
+      if(d.bimeList) bimeList=d.bimeList;
+      if(d.bimarestanList) bimarestanList=d.bimarestanList;
+      if(d.bakhshList) bakhshList=d.bakhshList;
+      if(d.sanadNameList) sanadNameList=d.sanadNameList;
+      if(d.hospName) hospName=d.hospName;
+      sv();sa();sv2();ss();st();
+      localStorage.setItem('bl',JSON.stringify(bimeList));
+      localStorage.setItem('bml',JSON.stringify(bimarestanList));
+      localStorage.setItem('bkl',JSON.stringify(bakhshList));
+      localStorage.setItem('snl',JSON.stringify(sanadNameList));
+      localStorage.setItem('hn',hospName);
+      showSyncStatus('✅ بارگذاری شد');
+    }
+    if(cb) cb();
+  })
+  .catch(function(){showSyncStatus('⚠️ آفلاین');if(cb) cb();});
+}
+
+function showSyncStatus(msg) {
+  var el=document.getElementById('syncStatus');
+  if(!el) return;
+  el.textContent=msg;
+  el.style.display='block';
+  clearTimeout(el._t);
+  el._t=setTimeout(function(){el.style.display='none';},3000);
+}
+
+var records=JSON.parse(localStorage.getItem('br')||'[]');
+var arjaeeRec=JSON.parse(localStorage.getItem('ar')||'[]');
+var varizRec=JSON.parse(localStorage.getItem('vr')||'[]');
+var sanadRec=JSON.parse(localStorage.getItem('sr')||'[]');
+var telRec=JSON.parse(localStorage.getItem('tr')||'[]');
+var bimeList=JSON.parse(localStorage.getItem('bl')||'["تأمین اجتماعی","سازمان سلامت","نیروهای مسلح","بیمه روستایی"]');
+var bimarestanList=JSON.parse(localStorage.getItem('bml')||'["بیمارستان امام خمینی ساری","بیمارستان رازی قائمشهر"]');
+var bakhshList=JSON.parse(localStorage.getItem('bkl')||'["اورژانس","داخلی","جراحی","زنان","اطفال","ICU"]');
+var sanadNameList=JSON.parse(localStorage.getItem('snl')||'["تکمیلی ملت","تکمیلی ایران","تکمیلی آسیا","بانک کشاورزی","تأمین اجتماعی","سلامت"]');
+var hospName=localStorage.getItem('hn')||'بیمارستان امام خمینی بهشهر';
+var currentUser=localStorage.getItem('cu')||'';
+var COLORS=['#2E75B6','#70AD47','#ED7D31','#FFC000','#7030A0','#C00000','#00B0F0','#FF69B4'];
+var nooLabel={sarpayi:'سرپایی',bastari:'بستری',bastari_mavaqat:'بستری موقت',arjaee:'ارجاعی',takmili:'تکمیلی',saayer:'سایر'};
+
+function sv(){localStorage.setItem('br',JSON.stringify(records));syncToSheet();}
+function sa(){localStorage.setItem('ar',JSON.stringify(arjaeeRec));}
+function sv2(){localStorage.setItem('vr',JSON.stringify(varizRec));}
+function ss(){localStorage.setItem('sr',JSON.stringify(sanadRec));}
+function st(){localStorage.setItem('tr',JSON.stringify(telRec));}
+function fmt(n){return Number(n||0).toLocaleString('en-US');}
+
+function init(){
+  document.getElementById('headerName').textContent=hospName;
+  document.getElementById('hospitalName').value=hospName;
+  document.getElementById('userNameInput').value=currentUser;
+  var cvd=document.getElementById('currentVerDisplay');
+  if(cvd) cvd.textContent='v'+CURRENT_VERSION;
+  fillSelects();renderBimeListUI();renderBimarestanListUI();renderBakhshListUI();renderSanadNameListUI();
+  renderLastRecords();renderArjaeeList();renderVarizList();renderSanadList();renderTelList();
+  // نمایش مودال‌ها بعد از لود
+  setTimeout(function(){showWelcomeModal();},400);
+}
+
+function saveUserName(){
+  var v=document.getElementById('userNameInput').value.trim();
+  if(!v){alert('لطفاً نام کاربری را وارد کنید');return;}
+  currentUser=v;
+  localStorage.setItem('cu',v);
+  var msg=document.getElementById('userNameMsg');
+  msg.textContent='✅ نام کاربری «'+v+'» ذخیره شد';
+  msg.style.display='block';
+  setTimeout(function(){msg.style.display='none';},3000);
+}
+
+// ===== خوش‌آمدگویی =====
+function showWelcomeModal(){
+  var modal=document.getElementById('welcomeModal');
+  var name=currentUser?'سلام '+currentUser+' عزیز 👋':'سلام همکار عزیز حسابداری من';
+  document.getElementById('welcomeTitle').textContent=name;
+  modal.style.display='flex';
+}
+function closeWelcome(){
+  document.getElementById('welcomeModal').style.display='none';
+  // بعد از بستن خوش‌آمدگویی، هشدار آیتم‌های ناقص را نشان بده
+  setTimeout(function(){checkMissingItems();},300);
+}
+
+// ===== هشدار آیتم‌های ناقص =====
+function checkMissingItems(){
+  var suppressUntil=parseInt(localStorage.getItem('suppressMissingUntil')||'0',10);
+  if(Date.now()<suppressUntil) return;
+  var mahJari=['فروردین','اردیبهشت','خرداد','تیر','مرداد','شهریور','مهر','آبان','آذر','دی','بهمن','اسفند'];
+  var salJari='1404';
+  var monthNow=new Date().getMonth();
+  var mahsToCheck=mahJari.slice(0,monthNow+1);
+  var rows=[];
+
+  // تجمیع صورتحساب‌های ثبت‌نشده به ازای هر بیمه
+  bimeList.forEach(function(b){
+    var missingMahs=mahsToCheck.filter(function(m){
+      return !records.some(function(r){return r.bime===b&&r.mah===m&&r.sal===salJari;});
+    });
+    if(missingMahs.length===0) return;
+    var label;
+    if(missingMahs.length===mahsToCheck.length){
+      label='هیچ ماهی ثبت نشده';
+    } else if(missingMahs.length===1){
+      label='ماه <strong>'+missingMahs[0]+'</strong> ثبت نشده';
+    } else {
+      label=missingMahs.length+' ماه ثبت نشده (<strong>'+missingMahs.join('، ')+'</strong>)';
+    }
+    rows.push({icon:'📋',bime:b,label:label,color:'#ED7D31',bg:'#FFF8F0'});
+  });
+
+  // تجمیع واریزی‌های ثبت‌نشده
+  var missingVarizBimes=bimeList.filter(function(b){
+    return !varizRec.some(function(r){return r.bime===b&&r.sal===salJari;});
+  });
+  if(missingVarizBimes.length>0){
+    if(missingVarizBimes.length===1){
+      rows.push({icon:'💰',bime:missingVarizBimes[0],label:'واریزی در سال '+salJari+' ثبت نشده',color:'#1F4E79',bg:'#EEF5FF'});
+    } else {
+      rows.push({icon:'💰',bime:missingVarizBimes.length+' سازمان',label:'واریزی سال '+salJari+' ثبت نشده (<strong>'+missingVarizBimes.join('، ')+'</strong>)',color:'#1F4E79',bg:'#EEF5FF'});
+    }
+  }
+
+  if(!rows.length) return;
+  var html='<div style="margin-bottom:10px;color:#555;font-size:11px">موارد زیر هنوز در سیستم ثبت نشده‌اند:</div>';
+  html+=rows.map(function(r){
+    return '<div style="padding:8px 10px;border-right:3px solid '+r.color+';margin-bottom:7px;background:'+r.bg+';border-radius:6px;font-size:12px;line-height:1.8">'+
+      '<span style="font-weight:bold;color:#333">'+r.icon+' '+r.bime+'</span><br>'+
+      '<span style="color:#555">'+r.label+'</span></div>';
+  }).join('');
+  document.getElementById('missingList').innerHTML=html;
+  document.getElementById('missingModal').style.display='flex';
+}
+function closeMissingModal(suppress48){
+  document.getElementById('missingModal').style.display='none';
+  if(suppress48){
+    localStorage.setItem('suppressMissingUntil',String(Date.now()+48*60*60*1000));
+  }
+}
+
+// ===== نوتیفیکیشن موبایل =====
+function sendNotification(title,body){
+  if(!('Notification' in window)) return;
+  if(Notification.permission==='granted'){
+    try{new Notification(title,{body:body,icon:'data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🏥</text></svg>'});}catch(e){}
+  } else if(Notification.permission!=='denied'){
+    Notification.requestPermission().then(function(p){
+      if(p==='granted') sendNotification(title,body);
+    });
+  }
+}
+// درخواست مجوز نوتیفیکیشن هنگام لود
+if('Notification' in window && Notification.permission==='default'){
+  setTimeout(function(){Notification.requestPermission();},2000);
+}
+
+
+function fillSelects(){
+  var o='<option value="">انتخاب...</option>'+bimeList.map(function(b){return'<option>'+b+'</option>';}).join('');
+  ['bime','varizBime','telBime'].forEach(function(id){document.getElementById(id).innerHTML=o;});
+  var fo='<option value="">همه سازمان‌ها</option>'+bimeList.map(function(b){return'<option>'+b+'</option>';}).join('');
+  ['jFilterBime','telFilter'].forEach(function(id){document.getElementById(id).innerHTML=fo;});
+  var go='<option value="">انتخاب سازمان...</option>'+bimeList.map(function(b){return'<option>'+b+'</option>';}).join('');
+  document.getElementById('gFilterBime').innerHTML=go;
+  var bo='<option value="">انتخاب...</option>'+bimarestanList.map(function(b){return'<option>'+b+'</option>';}).join('');
+  document.getElementById('bimarestan').innerHTML=bo;
+  var bko='<option value="">انتخاب...</option>'+bakhshList.map(function(b){return'<option>'+b+'</option>';}).join('');
+  document.getElementById('sanadBakhsh').innerHTML=bko;
+  var sno='<option value="">انتخاب نام سند...</option>'+sanadNameList.map(function(b){return'<option>'+b+'</option>';}).join('');
+  document.getElementById('sanadZir').innerHTML=sno;
+}
+
+function showSanadZir(){
+  document.getElementById('sanadZirDiv').style.display='block';
+}
+
+var allTabs=['sabt','arjaee','variz','sanad','jadval','gozaresh','daneshgah','daftar','tanzim'];
+function showTab(t){
+  allTabs.forEach(function(id){var el=document.getElementById(id);el.style.display='none';el.classList.remove('active');});
+  document.querySelectorAll('.tab').forEach(function(el){el.classList.remove('active');});
+  document.getElementById(t).style.display='block';document.getElementById(t).classList.add('active');
+  var allTabEls=document.querySelectorAll('.tab');
+  var idx=allTabs.indexOf(t);
+  if(allTabEls[idx]) allTabEls[idx].classList.add('active');
+  if(t==='gozaresh') renderAllGozaresh();
+  if(t==='jadval') renderJadval();
+  if(t==='arjaee') renderArjaeeList();
+  if(t==='variz') renderVarizList();
+  if(t==='sabt') renderLastRecords();
+  if(t==='sanad') renderSanadList();
+  if(t==='daftar') renderTelList();
+  if(t==='daneshgah') renderDaneshgah();
+}
+document.getElementById('sabt').style.display='block';
+
+function showSub(id,idx){
+  document.querySelectorAll('#gozaresh .sub').forEach(function(el){el.style.display='none';el.classList.remove('active');});
+  document.querySelectorAll('#gozaresh .stab').forEach(function(el){el.classList.remove('active');});
+  document.getElementById(id).style.display='block';document.getElementById(id).classList.add('active');
+  document.querySelectorAll('#gozaresh .stab')[idx].classList.add('active');
+  if(id==='gb') renderTajmii();
+  if(id==='gv') renderStatsV();
+  if(id==='ga') renderStatsA();
+  if(id==='gorg') renderOrgReport();
+}
+
+function fmtInput(el,lblId,cb){
+  var raw=el.value.replace(/[^0-9]/g,'');
+  if(raw===''){el.value='';if(lblId)document.getElementById(lblId).textContent='';if(cb)cb();return;}
+  var num=parseInt(raw,10);
+  el.value=num.toLocaleString('en-US');
+  if(lblId){
+    var toman=Math.round(num/10);
+    document.getElementById(lblId).textContent='';
+  }
+  if(cb)cb();
+}
+function toEnFa(n){return String(n).replace(/0/g,'۰').replace(/1/g,'۱').replace(/2/g,'۲').replace(/3/g,'۳').replace(/4/g,'۴').replace(/5/g,'۵').replace(/6/g,'۶').replace(/7/g,'۷').replace(/8/g,'۸').replace(/9/g,'۹');}
+
+var _y1=['','یک','دو','سه','چهار','پنج','شش','هفت','هشت','نه','ده','یازده','دوازده','سیزده','چهارده','پانزده','شانزده','هفده','هجده','نوزده'];
+var _y2=['','','بیست','سی','چهل','پنجاه','شصت','هفتاد','هشتاد','نود'];
+function _n2w(n){
+  if(n===0)return'صفر';
+  if(n<0)return'منفی '+_n2w(-n);
+  var parts=[];
+  if(n>=1000000000000){parts.push(_n2w(Math.floor(n/1000000000000))+' هزار میلیارد');n%=1000000000000;}
+  if(n>=1000000000){parts.push(_n2w(Math.floor(n/1000000000))+' میلیارد');n%=1000000000;}
+  if(n>=1000000){parts.push(_n2w(Math.floor(n/1000000))+' میلیون');n%=1000000;}
+  if(n>=1000){parts.push(_n2w(Math.floor(n/1000))+' هزار');n%=1000;}
+  if(n>=100){parts.push(['','یکصد','دویست','سیصد','چهارصد','پانصد','ششصد','هفتصد','هشتصد','نهصد'][Math.floor(n/100)]);n%=100;}
+  if(n>=20){parts.push(_y2[Math.floor(n/10)]);n%=10;if(n)parts.push(_y1[n]);}
+  else if(n>0)parts.push(_y1[n]);
+  return parts.join(' و ');
+}
+function toomanText(n){
+  if(!n||isNaN(n)||n===0)return'';
+  var t=Math.round(n/10);
+  if(t===0)return'';
+  return _n2w(t)+' تومان';
+}
+function calcKasorat(){
+  var e=rawNum('ersali'),p=rawNum('pardakhti');
+  var k=Math.max(0,p-e);
+  document.getElementById('kasorat').value=k;
+  var disp=k>0?k.toLocaleString('en-US'):'۰';
+  document.getElementById('kasorat_auto_display').textContent=disp;
+  document.getElementById('kasorat_lbl').textContent='';
+}
+function rawNum(id){return parseInt((document.getElementById(id).value||'0').replace(/,/g,''),10)||0;}
+
+function toast(id){var el=document.getElementById(id);el.style.display='block';setTimeout(function(){el.style.display='none';},2000);}
+
+function saveRecord(){
+  var b=document.getElementById('bime').value,n=document.getElementById('nooParvande').value,
+    m=document.getElementById('mahErsali').value,s=document.getElementById('sal').value,
+    e=rawNum('ersali'),p=rawNum('pardakhti'),
+    k=parseInt(document.getElementById('kasorat').value||'0',10)||0,
+    k2=rawNum('kasorat2'),
+    tz=document.getElementById('tozih').value;
+  if(!b||!n||!m||!e){
+    var missing=[];
+    if(!b) missing.push('نوع بیمه');
+    if(!n) missing.push('نوع پرونده');
+    if(!m) missing.push('ماه ارسال');
+    if(!e) missing.push('مبلغ ارسالی');
+    alert('لطفاً این فیلدها را پر کنید:\n• '+missing.join('\n• '));
+    return;
+  }
+  records.push({id:Date.now(),bime:b,noo:n,mah:m,sal:s,ersali:e,pardakhti:p,kasorat:k,kasorat2:k2,tozih:tz,user:currentUser||'نامشخص'});
+  sv();toast('toast');
+  sendNotification('✅ صورتحساب ثبت شد','ثبت '+b+' — '+m+' '+s+(currentUser?' توسط '+currentUser:''));
+  ['bime','nooParvande','mahErsali','ersali','pardakhti','kasorat','kasorat2','tozih'].forEach(function(id){document.getElementById(id).value='';});
+  ['ersali_lbl','pardakhti_lbl','kasorat_lbl','kasorat2_lbl'].forEach(function(id){document.getElementById(id).textContent='';});
+  document.getElementById('kasorat_auto_display').textContent='۰';
+  renderLastRecords();
+}
+
+function saveArjaee(){
+  var b=document.getElementById('bimarestan').value,n=document.getElementById('nooArjaee').value,
+    m=document.getElementById('mahArjaee').value,s=document.getElementById('salArjaee').value,
+    e=rawNum('ersaliArjaee'),p=rawNum('pardakhtiArjaee'),k=rawNum('kasoratArjaee'),
+    tz=document.getElementById('tozihArjaee').value;
+  if(!b||!m||!e){alert('بیمارستان، ماه و مبلغ الزامی است');return;}
+  arjaeeRec.push({id:Date.now(),bimarestan:b,noo:n,mah:m,sal:s,ersali:e,pardakhti:p,kasorat:k,tozih:tz,user:currentUser||'نامشخص'});
+  sa();toast('toast2');
+  sendNotification('✅ ارجاعی ثبت شد','ثبت ارجاعی '+b+' — '+m+(currentUser?' توسط '+currentUser:''));
+  ['nooArjaee','mahArjaee','ersaliArjaee','pardakhtiArjaee','kasoratArjaee','tozihArjaee'].forEach(function(id){document.getElementById(id).value='';});
+  ['ersaliA_lbl','pardakhtiA_lbl','kasoratA_lbl'].forEach(function(id){document.getElementById(id).textContent='';});
+  renderArjaeeList();
+}
+
+function saveVariz(){
+  var b=document.getElementById('varizBime').value,m=document.getElementById('varizMah').value,
+    s=document.getElementById('varizSal').value,mab=rawNum('varizMablagh'),
+    am=document.getElementById('varizAmalMah').value,as_=document.getElementById('varizAmalSal').value,
+    f=document.getElementById('varizFish').value,tz=document.getElementById('varizTozih').value;
+  if(!b||!m||!mab){alert('بیمه، ماه و مبلغ الزامی است');return;}
+  varizRec.push({id:Date.now(),bime:b,mah:m,sal:s,amalMah:am,amalSal:as_,mablagh:mab,fish:f,tozih:tz,user:currentUser||'نامشخص'});
+  sv2();toast('toast3');
+  sendNotification('✅ واریزی ثبت شد','واریزی '+b+' — '+m+(currentUser?' توسط '+currentUser:''));
+  ['varizBime','varizMah','varizMablagh','varizFish','varizTozih','varizAmalMah'].forEach(function(id){document.getElementById(id).value='';});
+  document.getElementById('varizM_lbl').textContent='';
+  renderVarizList();
+}
+
+function saveSanad(){
+  var bk=document.getElementById('sanadBakhsh').value,n=document.getElementById('sanadNoo').value,
+    zir=document.getElementById('sanadZir').value,
+    m=document.getElementById('sanadMah').value,s=document.getElementById('sanadSal').value,
+    tar=document.getElementById('sanadTarikh').value,ted=document.getElementById('sanadTedad').value,
+    tz=document.getElementById('sanadTozih').value;
+  if(!bk||!n||!m||!tar){alert('بخش، نوع سند، ماه و تاریخ تحویل الزامی است');return;}
+  sanadRec.push({id:Date.now(),bakhsh:bk,noo:n,zir:zir,mah:m,sal:s,tarikh:tar,tedad:+ted||0,tozih:tz,user:currentUser||'نامشخص'});
+  ss();toast('toast4');
+  sendNotification('✅ سند ثبت شد','تحویل سند از بخش '+bk+(currentUser?' توسط '+currentUser:''));
+  ['sanadBakhsh','sanadNoo','sanadMah','sanadTarikh','sanadTedad','sanadTozih'].forEach(function(id){document.getElementById(id).value='';});
+  document.getElementById('sanadZir').value='';
+  document.getElementById('sanadZirNew').value='';
+  document.getElementById('sanadZirDiv').style.display='none';
+  renderSanadList();
+}
+
+function saveTel(){
+  var b=document.getElementById('telBime').value,n=document.getElementById('telName').value,
+    num=document.getElementById('telNum').value,samt=document.getElementById('telSamt').value,
+    note=document.getElementById('telNote').value;
+  if(!n||!num){alert('نام مخاطب و شماره الزامی است');return;}
+  telRec.push({id:Date.now(),bime:b,name:n,num:num,samt:samt,note:note});
+  st();toast('toast5');
+  ['telBime','telName','telNum','telSamt','telNote'].forEach(function(id){document.getElementById(id).value='';});
+  renderTelList();
+}
+
+function renderLastRecords(){
+  var list=records.slice().reverse();
+  document.getElementById('lastRecords').innerHTML=list.length?list.map(function(r){
+    return '<div class="record"><div class="rec-header"><div class="rec-title">'+r.bime+'</div>'+
+    '<div style="display:flex;gap:4px;align-items:center"><span class="badge '+(r.noo||'')+'">'+( nooLabel[r.noo]||r.noo||'')+'</span>'+
+    '<button class="btn-edit" onclick="openEditMain('+r.id+')" style="padding:3px 7px;font-size:11px">✏️</button></div></div>'+
+    '<div style="font-size:10px;color:#aaa">'+r.mah+' '+r.sal+(r.user?'<span style="margin-right:8px;color:#7030A0;font-weight:bold">👤 '+r.user+'</span>':'')+'</div>'+
+    '<div class="rec-row"><span>ارسالی</span><span>'+fmt(r.ersali)+'</span></div>'+
+    '<div class="rec-row"><span>صورتحساب جاری</span><span>'+fmt(r.pardakhti)+'</span></div>'+
+    '<div class="rec-row"><span>کسورات (خودکار)</span><span class="kasr">'+fmt(r.kasorat)+'</span></div>'+
+    (r.kasorat2?'<div class="rec-row"><span>کسورات دوم</span><span class="kasr">'+fmt(r.kasorat2)+'</span></div>':'')+
+    (r.tozih?'<div class="rec-row"><span>توضیح</span><span>'+r.tozih+'</span></div>':'')+
+    '</div>';
+  }).join(''):'<div class="empty">هنوز ثبتی نشده</div>';
+}
+
+function renderArjaeeList(){
+  document.getElementById('arjaeeList').innerHTML=arjaeeRec.length?arjaeeRec.slice().reverse().map(function(r){
+    return '<div class="record"><div class="rec-header"><div class="rec-title">'+r.bimarestan+'</div>'+
+    '<div style="display:flex;gap:4px;align-items:center"><span class="badge '+(r.noo||'')+'">'+( nooLabel[r.noo]||'')+'</span>'+
+    '<button class="btn-edit" onclick="openEditArjaee('+r.id+')" style="padding:3px 7px;font-size:11px">✏️</button>'+
+    '<button class="del-btn" onclick="delA('+r.id+')">🗑</button></div></div>'+
+    '<div style="font-size:10px;color:#aaa">'+r.mah+' '+r.sal+(r.user?'<span style="margin-right:8px;color:#7030A0;font-weight:bold">👤 '+r.user+'</span>':'')+'</div>'+
+    '<div class="rec-row"><span>ارسالی</span><span>'+fmt(r.ersali)+'</span></div>'+
+    '<div class="rec-row"><span>صورتحساب جاری</span><span>'+fmt(r.pardakhti)+'</span></div>'+
+    '<div class="rec-row"><span>کسورات</span><span class="kasr">'+fmt(r.kasorat)+'</span></div>'+
+    (r.tozih?'<div class="rec-row"><span>توضیح</span><span>'+r.tozih+'</span></div>':'')+
+    '</div>';
+  }).join(''):'<div class="empty">ارجاعی‌ای ثبت نشده</div>';
+}
+
+function renderVarizList(){
+  var allVariz=varizRec.slice().reverse();
+  document.getElementById('varizList').innerHTML='<div class="card-title" style="margin-bottom:8px">📋 همه واریزی‌ها</div>'+
+  (allVariz.length?allVariz.map(function(v){
+    return '<div class="variz-card"><div class="variz-header"><div class="variz-bime">'+v.bime+'</div>'+
+    '<div style="display:flex;gap:4px;align-items:center"><div class="variz-mablagh" style="font-size:13px">'+fmt(v.mablagh)+'</div>'+
+    '<button class="btn-edit" onclick="openEditVariz('+v.id+')" style="padding:3px 7px;font-size:11px">✏️</button>'+
+    '<button class="del-btn" onclick="delV('+v.id+')">🗑</button></div></div>'+
+    '<div class="variz-mah">واریز: '+v.mah+' '+v.sal+
+    (v.amalMah?' | عملکرد: '+v.amalMah+' '+v.amalSal:'')+
+    (v.fish?' | فیش: '+v.fish:'')+(v.tozih?' | '+v.tozih:'')+
+    (v.user?'<span style="margin-right:8px;color:#7030A0;font-size:10px;font-weight:bold"> 👤 '+v.user+'</span>':'')+'</div>'+
+    '</div>';
+  }).join(''):'<div class="empty">واریزی ثبت نشده</div>');
+}
+
+function renderSanadList(){
+  var snl={arjaee:'ارجاعی',takmili:'تکمیلی',sarpayi:'سرپایی',bastari:'بستری',bastari_mavaqat:'بستری موقت',saayer:'سایر'};
+  document.getElementById('sanadList').innerHTML=sanadRec.length?sanadRec.slice().reverse().map(function(r){
+    return '<div class="sanad-card"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px">'+
+    '<div class="sanad-bakhsh">🏢 '+r.bakhsh+'</div>'+
+    '<div style="display:flex;gap:4px;align-items:center"><span class="sanad-type">'+( snl[r.noo]||r.noo)+(r.zir?' / '+r.zir:'')+'</span>'+
+    '<button class="btn-edit" onclick="openEditSanad('+r.id+')" style="padding:3px 7px;font-size:11px">✏️</button>'+
+    '<button class="del-btn" onclick="delS('+r.id+')">🗑</button></div></div>'+
+    '<div style="font-size:11px;color:#666">ماه سند: <strong>'+r.mah+' '+r.sal+'</strong> | تاریخ تحویل: <strong>'+r.tarikh+'</strong>'+(r.user?' | <span style="color:#7030A0;font-weight:bold">👤 '+r.user+'</span>':'')+'</div>'+
+    (r.tedad?'<div style="font-size:11px;color:#666">تعداد: <strong>'+r.tedad+' برگ</strong></div>':'')+
+    (r.tozih?'<div style="font-size:11px;color:#888">'+r.tozih+'</div>':'')+
+    '</div>';
+  }).join(''):'<div class="empty">سندی ثبت نشده</div>';
+}
+
+function renderTelList(){
+  var fb=document.getElementById('telFilter').value;
+  var filtered=telRec.filter(function(r){return !fb||r.bime===fb;});
+  document.getElementById('telList').innerHTML=filtered.length?filtered.map(function(r){
+    return '<div class="tel-card">'+
+    '<div style="display:flex;justify-content:space-between;align-items:flex-start">'+
+    '<div><div class="tel-name">'+r.name+'</div>'+
+    (r.bime?'<div class="tel-org">'+r.bime+'</div>':'')+
+    (r.samt?'<div class="tel-org">'+r.samt+'</div>':'')+
+    '</div>'+
+    '<div style="display:flex;gap:4px">'+
+    '<button class="btn-edit" onclick="openEditTel('+r.id+')" style="padding:3px 7px;font-size:11px">✏️</button>'+
+    '<button class="del-btn" onclick="delT('+r.id+')">🗑</button></div></div>'+
+    '<div class="tel-num">'+r.num+'</div>'+
+    '<div class="tel-actions">'+
+    '<a href="tel:'+r.num+'" style="flex:1;padding:8px;background:#0F6E56;color:#fff;border:none;border-radius:8px;cursor:pointer;text-align:center;text-decoration:none;font-size:12px;font-family:Tahoma,Arial">📞 تماس</a>'+
+    '<a href="https://wa.me/98'+r.num.replace(/^0/,'')+'" target="_blank" style="flex:1;padding:8px;background:#25D366;color:#fff;border:none;border-radius:8px;cursor:pointer;text-align:center;text-decoration:none;font-size:12px;font-family:Tahoma,Arial">💬 واتساپ</a>'+
+    '</div>'+
+    (r.note?'<div style="font-size:11px;color:#888;margin-top:6px;padding:6px;background:#f9f9f9;border-radius:6px">'+r.note+'</div>':'')+
+    '</div>';
+  }).join(''):'<div class="empty">📞 مخاطبی ثبت نشده</div>';
+}
+
+function renderJadval(){
+  var fb=document.getElementById('jFilterBime').value;
+  var fm=document.getElementById('jFilterMah').value;
+  var fs=document.getElementById('jFilterSal').value;
+  var filtered=records.filter(function(r){return(!fb||r.bime===fb)&&(!fm||r.mah===fm)&&(!fs||r.sal===fs);});
+  var tbody=document.getElementById('jadvalBody');
+  if(!filtered.length){tbody.innerHTML='<tr><td colspan="8" style="text-align:center;color:#aaa;padding:15px">داده‌ای یافت نشد</td></tr>';document.getElementById('jadvalTotal').textContent='';return;}
+  var totE=0,totP=0,totK=0,totV=0;
+  tbody.innerHTML=filtered.map(function(r){
+    var variz=varizRec.filter(function(v){return v.bime===r.bime&&(!fm||v.mah===fm)&&(!fs||v.sal===fs);}).reduce(function(s,v){return s+v.mablagh;},0);
+    var rk=(r.kasorat||0)+(r.kasorat2||0);
+    totE+=r.ersali;totP+=r.pardakhti;totK+=rk;totV+=variz;
+    return '<tr><td>'+r.bime+'</td><td>'+(nooLabel[r.noo]||r.noo||'')+'</td><td>'+r.mah+' '+r.sal+'</td>'+
+    '<td>'+fmt(r.ersali)+'</td><td>'+fmt(r.pardakhti)+'</td>'+
+    '<td style="color:#A32D2D">'+(r.kasorat2?'<span title="خودکار:'+fmt(r.kasorat||0)+' + دوم:'+fmt(r.kasorat2)+'">'+fmt(rk)+'*</span>':fmt(r.kasorat||0))+'</td>'+
+    '<td style="color:#0F6E56">'+(variz?fmt(variz):'-')+'</td>'+
+    '<td><button class="btn-edit" onclick="openEdit('+r.id+')">✏️</button></td></tr>';
+  }).join('');
+  document.getElementById('jadvalTotal').innerHTML='<strong>ارسالی: '+fmt(totE)+' | جاری: '+fmt(totP)+' | کسر: <span style="color:#A32D2D">'+fmt(totK)+'</span> | واریزی: <span style="color:#0F6E56">'+fmt(totV)+'</span></strong>';
+}
+
+function openEdit(id){
+  var r=records.find(function(x){return x.id===id;});
+  if(!r) return;
+  document.getElementById('editId').value=id;
+  document.getElementById('editErsali').value=r.ersali;
+  document.getElementById('editPardakhti').value=r.pardakhti;
+  document.getElementById('editKasorat').value=r.kasorat;
+  document.getElementById('editTozih').value=r.tozih||'';
+  document.getElementById('editModal').style.display='block';
+}
+function saveEdit(){
+  var id=+document.getElementById('editId').value;
+  var idx=records.findIndex(function(x){return x.id===id;});
+  if(idx<0) return;
+  records[idx].ersali=+document.getElementById('editErsali').value;
+  records[idx].pardakhti=+document.getElementById('editPardakhti').value;
+  records[idx].kasorat=+document.getElementById('editKasorat').value;
+  records[idx].tozih=document.getElementById('editTozih').value;
+  sv();document.getElementById('editModal').style.display='none';renderJadval();
+}
+function deleteFromEdit(){
+  var id=+document.getElementById('editId').value;
+  if(!confirm('این رکورد حذف شود؟')) return;
+  records=records.filter(function(x){return x.id!==id;});
+  sv();document.getElementById('editModal').style.display='none';renderJadval();
+}
+
+function renderAllGozaresh(){renderTajmii();renderStatsA();renderStatsV();}
+
+function renderTajmii(){
+  var te=records.reduce(function(s,r){return s+r.ersali;},0);
+  var tp=records.reduce(function(s,r){return s+r.pardakhti;},0);
+  var tk=records.reduce(function(s,r){return s+(r.kasorat||0)+(r.kasorat2||0);},0);
+  var tk1=records.reduce(function(s,r){return s+(r.kasorat||0);},0);
+  var tk2=records.reduce(function(s,r){return s+(r.kasorat2||0);},0);
+  var tv=varizRec.reduce(function(s,r){return s+r.mablagh;},0);
+  var pct=te?((tk/te)*100).toFixed(1):0;
+  var mande=te-tv;
+  document.getElementById('tajmiiMain').innerHTML=
+    '<div class="tajmii-row"><span>📤 جمع کل ارسالی</span><span>'+fmt(te)+' ریال</span></div>'+
+    '<div class="tajmii-row"><span>📋 صورتحساب جاری</span><span>'+fmt(tp)+' ریال</span></div>'+
+    '<div class="tajmii-row"><span>❌ کسورات (خودکار)</span><span>'+fmt(tk1)+' ریال</span></div>'+
+    (tk2?'<div class="tajmii-row"><span>❌ کسورات دوم</span><span>'+fmt(tk2)+' ریال</span></div>':'')+
+    '<div class="tajmii-row" style="border-top:1px solid rgba(255,255,255,0.3);padding-top:5px;margin-top:3px"><span>❌ جمع کل کسورات</span><span style="color:#FFB3B3">'+fmt(tk)+' ریال</span></div>'+
+    '<div class="tajmii-row"><span>📊 درصد کسر</span><span>'+pct+'٪</span></div>'+
+    '<div class="tajmii-row"><span>💰 جمع واریزی</span><span>'+fmt(tv)+' ریال</span></div>'+
+    '<div class="tajmii-row"><span>⏳ مانده وصول</span><span style="color:#FFD700">'+fmt(mande)+' ریال</span></div>'+
+    '<div class="tajmii-row"><span>🔄 ارجاعی‌ها</span><span>'+arjaeeRec.length+' مورد</span></div>'+
+    '<div class="tajmii-row"><span>📦 اسناد تحویلی</span><span>'+sanadRec.length+' مورد</span></div>';
+  var mx=1;
+  bimeList.forEach(function(b){
+    var k=records.filter(function(r){return r.bime===b;}).reduce(function(s,r){return s+(r.kasorat||0)+(r.kasorat2||0);},0);
+    if(k>mx)mx=k;
+  });
+  document.getElementById('barChart').innerHTML=bimeList.map(function(b,i){
+    var k=records.filter(function(r){return r.bime===b;}).reduce(function(s,r){return s+(r.kasorat||0)+(r.kasorat2||0);},0);
+    var k1=records.filter(function(r){return r.bime===b;}).reduce(function(s,r){return s+(r.kasorat||0);},0);
+    var k2=records.filter(function(r){return r.bime===b;}).reduce(function(s,r){return s+(r.kasorat2||0);},0);
+    var w=Math.round((k/mx)*100);
+    return '<div class="bar-label"><span>'+b+'</span><span>'+fmt(k)+'</span></div>'+
+    '<div class="bar-bg"><div class="bar-fill" style="width:'+w+'%;background:'+COLORS[i%COLORS.length]+'"></div></div>';
+  }).join('')||'<div class="empty">داده‌ای وجود ندارد</div>';
+}
+
+function renderOrgReport(){
+  var b=document.getElementById('gFilterBime').value;
+  if(!b){document.getElementById('orgReport').innerHTML='<div class="empty">یک سازمان انتخاب کنید</div>';return;}
+  var recs=records.filter(function(r){return r.bime===b;});
+  var varList=varizRec.filter(function(r){return r.bime===b;});
+  var te=recs.reduce(function(s,r){return s+r.ersali;},0);
+  var tp=recs.reduce(function(s,r){return s+r.pardakhti;},0);
+  var tk=recs.reduce(function(s,r){return s+(r.kasorat||0)+(r.kasorat2||0);},0);
+  var tk1=recs.reduce(function(s,r){return s+(r.kasorat||0);},0);
+  var tk2=recs.reduce(function(s,r){return s+(r.kasorat2||0);},0);
+  var tv=varList.reduce(function(s,r){return s+r.mablagh;},0);
+  var pct=te?((tk/te)*100).toFixed(1):0;
+  var html='<div class="tajmii-card"><div class="tajmii-title">📊 گزارش: '+b+'</div>'+
+    '<div class="tajmii-row"><span>جمع ارسالی</span><span>'+fmt(te)+' ریال</span></div>'+
+    '<div class="tajmii-row"><span>صورتحساب جاری</span><span>'+fmt(tp)+' ریال</span></div>'+
+    '<div class="tajmii-row"><span>کسورات خودکار</span><span>'+fmt(tk1)+' ریال</span></div>'+
+    (tk2?'<div class="tajmii-row"><span>کسورات دوم</span><span>'+fmt(tk2)+' ریال</span></div>':'')+
+    '<div class="tajmii-row" style="border-top:1px solid rgba(255,255,255,0.3);padding-top:5px"><span>جمع کسورات</span><span style="color:#FFB3B3">'+fmt(tk)+' ریال ('+pct+'٪)</span></div>'+
+    '<div class="tajmii-row"><span>واریزی دریافتی</span><span>'+fmt(tv)+' ریال</span></div>'+
+    '<div class="tajmii-row"><span>مانده وصول</span><span style="color:#FFD700">'+fmt(te-tv)+' ریال</span></div>'+
+    '</div>';
+  html+='<div class="card"><div style="font-size:12px;font-weight:bold;margin-bottom:8px">سوابق صورتحساب</div>';
+  if(recs.length){
+    recs.slice().reverse().forEach(function(r){
+      html+='<div class="record">'+
+      '<div class="rec-header"><div class="rec-title">'+(nooLabel[r.noo]||r.noo||'')+'</div><div style="font-size:10px;color:#aaa">'+r.mah+' '+r.sal+'</div></div>'+
+      '<div class="rec-row"><span>ارسالی</span><span>'+fmt(r.ersali)+'</span></div>'+
+      '<div class="rec-row"><span>جاری</span><span>'+fmt(r.pardakhti)+'</span></div>'+
+      '<div class="rec-row"><span>کسر خودکار</span><span class="kasr">'+fmt(r.kasorat||0)+'</span></div>'+
+      (r.kasorat2?'<div class="rec-row"><span>کسر دوم</span><span class="kasr">'+fmt(r.kasorat2)+'</span></div>':'')+
+      (r.kasorat2?'<div class="rec-row"><span>جمع کسورات</span><span class="kasr" style="font-weight:bold">'+fmt((r.kasorat||0)+(r.kasorat2||0))+'</span></div>':'')+
+      '</div>';
+    });
+  } else html+='<div class="empty">سابقه‌ای ثبت نشده</div>';
+  html+='</div>';
+  html+='<div class="card"><div style="font-size:12px;font-weight:bold;margin-bottom:8px">سوابق واریزی</div>';
+  if(varList.length){
+    varList.slice().reverse().forEach(function(v){
+      html+='<div class="variz-card"><div class="variz-header"><div class="variz-bime">'+v.mah+' '+v.sal+'</div><div class="variz-mablagh">'+fmt(v.mablagh)+' ریال</div></div>'+
+      (v.fish?'<div class="variz-mah">فیش: '+v.fish+'</div>':'')+
+      (v.tozih?'<div class="variz-mah">'+v.tozih+'</div>':'')+
+      '</div>';
+    });
+  } else html+='<div class="empty">واریزی ثبت نشده</div>';
+  html+='</div>';
+  document.getElementById('orgReport').innerHTML=html;
+}
+
+function renderStatsV(){
+  var tv=varizRec.reduce(function(s,r){return s+r.mablagh;},0);
+  var te=records.reduce(function(s,r){return s+r.ersali;},0);
+  // تفکیک: واریز امسال برای سال گذشته vs امسال
+  var salJari='1404';
+  var varizJariBarayGozashteh=varizRec.filter(function(r){return r.sal===salJari && r.amalSal && r.amalSal!==salJari;}).reduce(function(s,r){return s+r.mablagh;},0);
+  var varizJariBarayJari=varizRec.filter(function(r){return r.sal===salJari && (!r.amalSal||r.amalSal===salJari);}).reduce(function(s,r){return s+r.mablagh;},0);
+  document.getElementById('statsV').innerHTML=
+    '<div class="stat"><div class="stat-label">جمع کل واریزی</div><div class="stat-val green">'+fmt(tv)+'</div></div>'+
+    '<div class="stat"><div class="stat-label">مانده وصول</div><div class="stat-val kasr">'+fmt(te-tv)+'</div></div>'+
+    '<div class="stat"><div class="stat-label">واریز ۱۴۰۴ بابت سال قبل</div><div class="stat-val" style="color:#ED7D31">'+fmt(varizJariBarayGozashteh)+'</div></div>'+
+    '<div class="stat"><div class="stat-label">واریز ۱۴۰۴ بابت ۱۴۰۴</div><div class="stat-val green">'+fmt(varizJariBarayJari)+'</div></div>';
+  var mx=1;
+  bimeList.forEach(function(b){var v=varizRec.filter(function(r){return r.bime===b;}).reduce(function(s,r){return s+r.mablagh;},0);if(v>mx)mx=v;});
+  document.getElementById('barChartV').innerHTML=bimeList.map(function(b,i){
+    var v=varizRec.filter(function(r){return r.bime===b;}).reduce(function(s,r){return s+r.mablagh;},0);
+    var w=Math.round((v/mx)*100);
+    return '<div class="bar-label"><span>'+b+'</span><span>'+fmt(v)+'</span></div><div class="bar-bg"><div class="bar-fill" style="width:'+w+'%;background:'+COLORS[i%COLORS.length]+'"></div></div>';
+  }).join('')||'<div class="empty">داده‌ای وجود ندارد</div>';
+  // جزئیات هر سازمان با تفکیک عملکرد
+  var detail='';
+  bimeList.forEach(function(b){
+    var list=varizRec.filter(function(r){return r.bime===b;});
+    if(!list.length) return;
+    var totalB=list.reduce(function(s,r){return s+r.mablagh;},0);
+    var barGoz=list.filter(function(r){return r.amalSal&&r.amalSal!==r.sal;}).reduce(function(s,r){return s+r.mablagh;},0);
+    detail+='<div class="card"><div class="card-title">'+b+' — جمع: '+fmt(totalB)+' ریال</div>';
+    if(barGoz>0) detail+='<div style="font-size:11px;background:#FFF3E0;padding:5px 8px;border-radius:6px;margin-bottom:6px;color:#E65100">⚠️ بابت سال‌های قبل: '+fmt(barGoz)+' ریال</div>';
+    list.slice().reverse().forEach(function(v){
+      var isGozashteh=v.amalSal&&v.amalSal!==v.sal;
+      detail+='<div class="rec-row" style="'+(isGozashteh?'background:#FFF8F0;padding:3px 5px;border-radius:4px':'')+'">' +
+        '<span>واریز '+v.mah+' '+v.sal+(v.amalMah?' ← عملکرد '+v.amalMah+' '+v.amalSal:'')+(v.fish?' ('+v.fish+')':'')+'</span>'+
+        '<span class="green">'+fmt(v.mablagh)+' ریال</span></div>';
+    });
+    detail+='</div>';
+  });
+  document.getElementById('varizDetailList').innerHTML=detail||'';
+  // دکمه خروجی اکسل واریزی
+  var exportBtn=document.getElementById('varizExportBtn');
+  if(!exportBtn){
+    var btn=document.createElement('button');
+    btn.id='varizExportBtn';
+    btn.className='btn btn-green';
+    btn.style.marginTop='10px';
+    btn.textContent='📊 خروجی Excel واریزی‌ها';
+    btn.onclick=exportVarizExcel;
+    document.getElementById('varizDetailList').after(btn);
+  }
+}
+
+function exportVarizExcel(){
+  var wb=XLSX.utils.book_new();
+  // شیت کامل
+  var d1=[['بیمه','ماه واریز','سال واریز','ماه عملکرد','سال عملکرد','مبلغ','فیش','توضیحات','نوع']].concat(
+    varizRec.map(function(r){
+      var isGoz=r.amalSal&&r.amalSal!==r.sal;
+      return[r.bime,r.mah,r.sal,r.amalMah||'',r.amalSal||'',r.mablagh,r.fish||'',r.tozih||'',isGoz?'بابت سال قبل':'بابت همان سال'];
+    })
+  );
+  XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(d1),'همه واریزی‌ها');
+  // شیت تفکیکی
+  var salJari='1404';
+  var d2=[['بیمه','ماه واریز','ماه عملکرد','سال عملکرد','مبلغ','توضیح']].concat(
+    varizRec.filter(function(r){return r.sal===salJari&&r.amalSal&&r.amalSal!==salJari;}).map(function(r){
+      return[r.bime,r.mah,r.amalMah||'',r.amalSal||'',r.mablagh,'واریز '+salJari+' بابت سال قبل'];
+    })
+  );
+  XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(d2),'واریز ۱۴۰۴ بابت قبل');
+  var d3=[['بیمه','ماه واریز','ماه عملکرد','مبلغ']].concat(
+    varizRec.filter(function(r){return r.sal===salJari&&(!r.amalSal||r.amalSal===salJari);}).map(function(r){
+      return[r.bime,r.mah,r.amalMah||'',r.mablagh];
+    })
+  );
+  XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(d3),'واریز ۱۴۰۴ بابت ۱۴۰۴');
+  // خلاصه هر سازمان
+  var d4=[['سازمان','جمع واریزی','بابت سال قبل','بابت سال جاری']].concat(
+    bimeList.map(function(b){
+      var list=varizRec.filter(function(r){return r.bime===b;});
+      var total=list.reduce(function(s,r){return s+r.mablagh;},0);
+      var goz=list.filter(function(r){return r.amalSal&&r.amalSal!==r.sal;}).reduce(function(s,r){return s+r.mablagh;},0);
+      return[b,total,goz,total-goz];
+    })
+  );
+  XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(d4),'خلاصه سازمان‌ها');
+  XLSX.writeFile(wb,'variziye_ha.xlsx');
+  showMsg('✅ فایل Excel واریزی‌ها دانلود شد');
+}
+function renderStatsA(){
+  var te=arjaeeRec.reduce(function(s,r){return s+r.ersali;},0);
+  var tk=arjaeeRec.reduce(function(s,r){return s+r.kasorat;},0);
+  document.getElementById('statsA').innerHTML=
+    '<div class="stat"><div class="stat-label">جمع ارجاعی</div><div class="stat-val">'+fmt(te)+'</div></div>'+
+    '<div class="stat"><div class="stat-label">کسورات ارجاعی</div><div class="stat-val kasr">'+fmt(tk)+'</div></div>';
+  var mx=1;
+  bimarestanList.forEach(function(b){var k=arjaeeRec.filter(function(r){return r.bimarestan===b;}).reduce(function(s,r){return s+r.kasorat;},0);if(k>mx)mx=k;});
+  document.getElementById('barChartA').innerHTML=bimarestanList.map(function(b,i){
+    var k=arjaeeRec.filter(function(r){return r.bimarestan===b;}).reduce(function(s,r){return s+r.kasorat;},0);
+    var w=Math.round((k/mx)*100);
+    return '<div class="bar-label"><span>'+b+'</span><span>'+fmt(k)+'</span></div><div class="bar-bg"><div class="bar-fill" style="width:'+w+'%;background:'+COLORS[i%COLORS.length]+'"></div></div>';
+  }).join('')||'<div class="empty">داده‌ای وجود ندارد</div>';
+}
+
+function downloadBlob(blob, filename){
+  if(navigator.canShare && navigator.canShare({files:[new File([blob],filename,{type:blob.type})]})){
+    navigator.share({files:[new File([blob],filename,{type:blob.type})],title:filename})
+      .catch(function(err){ if(err.name!=='AbortError') _dlFallback(blob,filename); });
+    return;
+  }
+  _dlFallback(blob,filename);
+}
+function _dlFallback(blob,filename){
+  var url=URL.createObjectURL(blob);
+  var a=document.createElement('a');
+  a.href=url; a.download=filename;
+  document.body.appendChild(a); a.click();
+  setTimeout(function(){document.body.removeChild(a);URL.revokeObjectURL(url);},300);
+}
+
+function exportExcel(){
+  var wb=XLSX.utils.book_new();
+  var d1=[['بیمه','نوع','ماه','سال','ارسالی','صورتحساب جاری','کسورات','توضیحات']].concat(records.map(function(r){return[r.bime,nooLabel[r.noo]||'',r.mah,r.sal,r.ersali,r.pardakhti,r.kasorat,r.tozih];}));
+  XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(d1),'بیمه‌ها');
+  var d2=[['بیمارستان','نوع','ماه','سال','ارسالی','صورتحساب جاری','کسورات']].concat(arjaeeRec.map(function(r){return[r.bimarestan,nooLabel[r.noo]||'',r.mah,r.sal,r.ersali,r.pardakhti,r.kasorat];}));
+  XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(d2),'ارجاعی‌ها');
+  var d3=[['بیمه','ماه','سال','مبلغ واریزی','فیش','توضیحات']].concat(varizRec.map(function(r){return[r.bime,r.mah,r.sal,r.mablagh,r.fish||'',r.tozih];}));
+  XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(d3),'واریزی‌ها');
+  var d4=[['بخش','نوع','زیرنوع','ماه','سال','تاریخ تحویل','تعداد','توضیحات']].concat(sanadRec.map(function(r){return[r.bakhsh,nooLabel[r.noo]||r.noo,r.zir||'',r.mah,r.sal,r.tarikh,r.tedad,r.tozih];}));
+  XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(d4),'تحویل اسناد');
+  var d5=[['سازمان','نام','شماره','سمت','یادداشت']].concat(telRec.map(function(r){return[r.bime,r.name,r.num,r.samt||'',r.note||''];}));
+  XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(d5),'دفترچه تلفن');
+  var wbout=XLSX.write(wb,{bookType:'xlsx',type:'array'});
+  downloadBlob(new Blob([wbout],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}),'daramad_bime.xlsx');
+  showMsg('✅ فایل Excel دانلود شد');
+}
+
+function exportPDF(){
+  var nl=nooLabel;
+  var d=new Date(); var dateStr=d.getFullYear()+'-'+(d.getMonth()+1)+'-'+d.getDate();
+  var content='<div class="header"><h1>'+hospName+'</h1><p>گزارش جامع درآمد بیمه — '+dateStr+'</p></div>';
+  content+='<h2>صورتحساب‌های بیمه</h2>';
+  if(records.length){
+    content+='<table><tr><th>بیمه</th><th>نوع</th><th>ماه</th><th>سال</th><th>ارسالی</th><th>صورتحساب جاری</th><th>کسورات</th></tr>';
+    records.forEach(function(r){content+='<tr><td>'+r.bime+'</td><td>'+(nl[r.noo]||'')+'</td><td>'+r.mah+'</td><td>'+r.sal+'</td><td>'+r.ersali.toLocaleString()+'</td><td>'+r.pardakhti.toLocaleString()+'</td><td class="kasr">'+r.kasorat.toLocaleString()+'</td></tr>';});
+    content+='</table>';
+  } else content+='<p>داده‌ای ثبت نشده</p>';
+  content+='<h2>ارجاعی‌ها</h2>';
+  if(arjaeeRec.length){
+    content+='<table><tr><th>بیمارستان</th><th>نوع</th><th>ماه</th><th>سال</th><th>ارسالی</th><th>کسورات</th></tr>';
+    arjaeeRec.forEach(function(r){content+='<tr><td>'+r.bimarestan+'</td><td>'+(nl[r.noo]||'')+'</td><td>'+r.mah+'</td><td>'+r.sal+'</td><td>'+r.ersali.toLocaleString()+'</td><td class="kasr">'+r.kasorat.toLocaleString()+'</td></tr>';});
+    content+='</table>';
+  } else content+='<p>داده‌ای ثبت نشده</p>';
+  content+='<h2>واریزی‌ها</h2>';
+  if(varizRec.length){
+    content+='<table><tr><th>بیمه</th><th>ماه</th><th>سال</th><th>مبلغ واریزی</th><th>فیش</th></tr>';
+    varizRec.forEach(function(r){content+='<tr><td>'+r.bime+'</td><td>'+r.mah+'</td><td>'+r.sal+'</td><td class="green">'+r.mablagh.toLocaleString()+'</td><td>'+(r.fish||'-')+'</td></tr>';});
+    content+='</table>';
+  } else content+='<p>داده‌ای ثبت نشده</p>';
+  content+='<h2>تحویل اسناد</h2>';
+  if(sanadRec.length){
+    content+='<table><tr><th>بخش</th><th>نوع</th><th>ماه سند</th><th>تاریخ تحویل</th><th>تعداد</th></tr>';
+    sanadRec.forEach(function(r){content+='<tr><td>'+r.bakhsh+'</td><td>'+(nl[r.noo]||r.noo)+(r.zir?' / '+r.zir:'')+'</td><td>'+r.mah+' '+r.sal+'</td><td>'+r.tarikh+'</td><td>'+r.tedad+'</td></tr>';});
+    content+='</table>';
+  } else content+='<p>داده‌ای ثبت نشده</p>';
+  var pdfCss='body{font-family:Tahoma,Arial,sans-serif;font-size:12px;direction:rtl;padding:20px}h1,h2{color:#1F4E79}table{width:100%;border-collapse:collapse}th{background:#1F4E79;color:#fff;padding:6px}td{padding:5px;border:1px solid #ddd}.kasr{color:#C00000}.green{color:#0F6E56}@media print{button{display:none}}'; var html='<!DOCTYPE html><html dir="rtl"><head><meta charset="UTF-8"><title>'+hospName+'</title><style>'+pdfCss+'</style></head><body>'+content+'<br><button onclick="window.print()" style="padding:10px;background:#1F4E79;color:#fff;border:none;border-radius:8px;cursor:pointer;font-family:Tahoma,Arial">چاپ PDF</button></body></html>';
+  downloadBlob(new Blob([html],{type:'text/html;charset=utf-8'}),'gozaresh_bime.html');
+  showMsg('✅ فایل گزارش دانلود شد — در مرورگر باز کنید و Print → Save as PDF بزنید');
+}
+
+function shareData(){
+  var te=records.reduce(function(s,r){return s+r.ersali;},0);
+  var tk=records.reduce(function(s,r){return s+r.kasorat;},0);
+  var tv=varizRec.reduce(function(s,r){return s+r.mablagh;},0);
+  var text=hospName+'\n📊 گزارش درآمد بیمه\n\n💼 جمع ارسالی: '+te.toLocaleString()+' ریال\n❌ کل کسورات: '+tk.toLocaleString()+' ریال\n💰 جمع واریزی: '+tv.toLocaleString()+' ریال\n⏳ مانده وصول: '+(te-tv).toLocaleString()+' ریال\n🔄 ارجاعی‌ها: '+arjaeeRec.length+' مورد';
+  if(navigator.share){navigator.share({title:'گزارش بیمه',text:text}).catch(function(){});}
+  else{navigator.clipboard&&navigator.clipboard.writeText(text).then(function(){showMsg('✅ متن گزارش کپی شد');});}
+}
+
+function exportJSON(){
+  var data={records:records,arjaeeRec:arjaeeRec,varizRec:varizRec,sanadRec:sanadRec,telRec:telRec,bimeList:bimeList,bimarestanList:bimarestanList,bakhshList:bakhshList,sanadNameList:sanadNameList,hospName:hospName};
+  downloadBlob(new Blob([JSON.stringify(data)],{type:'application/json'}),'backup_bime.json');
+  showMsg('✅ فایل پشتیبان دانلود شد');
+}
+
+function importJSON(){
+  var input=document.getElementById('importFile');
+  var file=input.files[0];
+  if(!file){showMsg('❌ فایلی انتخاب نشده');return;}
+  var reader=new FileReader();
+  reader.onerror=function(){showMsg('❌ خطا در خواندن فایل');};
+  reader.onload=function(e){
+    try{
+      var text=e.target.result;
+      if(text.charCodeAt(0)===0xFEFF) text=text.slice(1);
+      var data=JSON.parse(text);
+      if(data.records) records=data.records;
+      if(data.arjaeeRec) arjaeeRec=data.arjaeeRec;
+      if(data.varizRec) varizRec=data.varizRec;
+      if(data.sanadRec) sanadRec=data.sanadRec;
+      if(data.telRec) telRec=data.telRec;
+      if(data.bimeList) bimeList=data.bimeList;
+      if(data.bimarestanList) bimarestanList=data.bimarestanList;
+      if(data.bakhshList) bakhshList=data.bakhshList;
+      if(data.sanadNameList) sanadNameList=data.sanadNameList;
+      if(data.hospName) hospName=data.hospName;
+      sv();sa();sv2();ss();st();
+      localStorage.setItem('bl',JSON.stringify(bimeList));
+      localStorage.setItem('bml',JSON.stringify(bimarestanList));
+      localStorage.setItem('bkl',JSON.stringify(bakhshList));
+      localStorage.setItem('snl',JSON.stringify(sanadNameList));
+      localStorage.setItem('hn',hospName);
+      input.value='';
+      init();showMsg('✅ اطلاعات بازیابی شد — '+records.length+' رکورد');
+    }catch(err){showMsg('❌ فایل معتبر نیست: '+err.message);}
+  };
+  reader.readAsText(file,'UTF-8');
+}
+
+function showMsg(msg){var el=document.getElementById('exportMsg');el.textContent=msg;el.style.display='block';setTimeout(function(){el.style.display='none';},4000);}
+
+function renderBimeListUI(){document.getElementById('bimeListUI').innerHTML=bimeList.map(function(b,i){return'<div class="list-item"><span>'+b+'</span><button class="btn-del" onclick="delBime('+i+',this)">🗑 حذف</button></div>';}).join('')||'<div class="empty">بیمه‌ای تعریف نشده</div>';}
+function renderBimarestanListUI(){document.getElementById('bimarestanListUI').innerHTML=bimarestanList.map(function(b,i){return'<div class="list-item"><span>'+b+'</span><button class="btn-del" onclick="delBimarestan('+i+',this)">🗑 حذف</button></div>';}).join('')||'<div class="empty">بیمارستانی تعریف نشده</div>';}
+function renderBakhshListUI(){document.getElementById('bakhshListUI').innerHTML=bakhshList.map(function(b,i){return'<div class="list-item"><span>'+b+'</span><button class="btn-del" onclick="delBakhsh('+i+',this)">🗑 حذف</button></div>';}).join('')||'<div class="empty">بخشی تعریف نشده</div>';}
+
+function renderSanadNameListUI(){document.getElementById('sanadNameListUI').innerHTML=sanadNameList.map(function(b,i){return'<div class="list-item"><span>'+b+'</span><button class="btn-del" onclick="delSanadName('+i+',this)">🗑 حذف</button></div>';}).join('')||'<div class="empty">نامی تعریف نشده</div>';}
+function addSanadName(){var v=document.getElementById('sanadZirNew').value.trim();if(!v)return;sanadNameList.push(v);localStorage.setItem('snl',JSON.stringify(sanadNameList));document.getElementById('sanadZirNew').value='';fillSelects();}
+function addSanadNameFromTanzim(){var v=document.getElementById('newSanadName').value.trim();if(!v)return;sanadNameList.push(v);localStorage.setItem('snl',JSON.stringify(sanadNameList));document.getElementById('newSanadName').value='';fillSelects();renderSanadNameListUI();}
+function delSanadName(i){if(!confirm('حذف؟'))return;sanadNameList.splice(i,1);localStorage.setItem('snl',JSON.stringify(sanadNameList));fillSelects();renderSanadNameListUI();}
+function delBime(i,btn){
+  var item=btn.parentElement;
+  if(btn.dataset.confirm){bimeList.splice(i,1);localStorage.setItem('bl',JSON.stringify(bimeList));fillSelects();renderBimeListUI();}
+  else{btn.dataset.confirm='1';btn.textContent='مطمئنید؟';btn.style.background='#C00000';setTimeout(function(){if(btn)btn.dataset.confirm='';if(btn)btn.textContent='🗑 حذف';if(btn)btn.style.background='';},3000);}
+}
+function delBimarestan(i,btn){
+  if(btn.dataset.confirm){bimarestanList.splice(i,1);localStorage.setItem('bml',JSON.stringify(bimarestanList));fillSelects();renderBimarestanListUI();}
+  else{btn.dataset.confirm='1';btn.textContent='مطمئنید؟';btn.style.background='#C00000';setTimeout(function(){if(btn)btn.dataset.confirm='';if(btn)btn.textContent='🗑 حذف';if(btn)btn.style.background='';},3000);}
+}
+function delBakhsh(i,btn){
+  if(btn.dataset.confirm){bakhshList.splice(i,1);localStorage.setItem('bkl',JSON.stringify(bakhshList));fillSelects();renderBakhshListUI();}
+  else{btn.dataset.confirm='1';btn.textContent='مطمئنید؟';btn.style.background='#C00000';setTimeout(function(){if(btn)btn.dataset.confirm='';if(btn)btn.textContent='🗑 حذف';if(btn)btn.style.background='';},3000);}
+}
+function delSanadName(i,btn){
+  if(btn.dataset.confirm){sanadNameList.splice(i,1);localStorage.setItem('snl',JSON.stringify(sanadNameList));fillSelects();renderSanadNameListUI();}
+  else{btn.dataset.confirm='1';btn.textContent='مطمئنید؟';btn.style.background='#C00000';setTimeout(function(){if(btn)btn.dataset.confirm='';if(btn)btn.textContent='🗑 حذف';if(btn)btn.style.background='';},3000);}
+}
+function addBime(){var v=document.getElementById('newBime').value.trim();if(!v)return;bimeList.push(v);localStorage.setItem('bl',JSON.stringify(bimeList));document.getElementById('newBime').value='';fillSelects();renderBimeListUI();}
+function addBimarestan(){var v=document.getElementById('newBimarestan').value.trim();if(!v)return;bimarestanList.push(v);localStorage.setItem('bml',JSON.stringify(bimarestanList));document.getElementById('newBimarestan').value='';fillSelects();renderBimarestanListUI();}
+function addBakhsh(){var v=document.getElementById('newBakhsh').value.trim();if(!v)return;bakhshList.push(v);localStorage.setItem('bkl',JSON.stringify(bakhshList));document.getElementById('newBakhsh').value='';fillSelects();renderBakhshListUI();}
+function saveHospName(){hospName=document.getElementById('hospitalName').value.trim();if(!hospName)return;localStorage.setItem('hn',hospName);document.getElementById('headerName').textContent=hospName;showMsg('✅ نام ذخیره شد');}
+function delV(id){varizRec=varizRec.filter(function(r){return r.id!==id;});sv2();renderVarizList();}
+function delA(id){arjaeeRec=arjaeeRec.filter(function(r){return r.id!==id;});sa();renderArjaeeList();}
+function delS(id){sanadRec=sanadRec.filter(function(r){return r.id!==id;});ss();renderSanadList();}
+function delT(id){telRec=telRec.filter(function(r){return r.id!==id;});st();renderTelList();}
+
+// ---- مودال ویرایش عمومی ----
+function showModal(html,onSave){
+  var m=document.getElementById('universalModal');
+  if(!m){
+    m=document.createElement('div');
+    m.id='universalModal';
+    m.style.cssText='display:none;position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,0.55);z-index:9999;direction:rtl;overflow-y:auto';
+    m.innerHTML='<div id="uModalBox" style="background:#fff;margin:40px auto 20px;max-width:440px;border-radius:12px;padding:20px;direction:rtl"></div>';
+    document.body.appendChild(m);
+    m.addEventListener('click',function(e){if(e.target===m) m.style.display='none';});
+  }
+  document.getElementById('uModalBox').innerHTML=html;
+  m._onSave=onSave;
+  m.style.display='block';
+}
+function closeModal(){var m=document.getElementById('universalModal');if(m)m.style.display='none';}
+function modalSave(){var m=document.getElementById('universalModal');if(m&&m._onSave)m._onSave();}
+
+var YEAR_OPTS='<option>1400</option><option>1401</option><option>1402</option><option>1403</option><option>1404</option><option>1405</option><option>1406</option><option>1407</option><option>1408</option><option>1409</option><option>1410</option>';
+var MAH_OPTS='<option value="">انتخاب...</option><option>فروردین</option><option>اردیبهشت</option><option>خرداد</option><option>تیر</option><option>مرداد</option><option>شهریور</option><option>مهر</option><option>آبان</option><option>آذر</option><option>دی</option><option>بهمن</option><option>اسفند</option>';
+
+function selOpts(list,val){return list.map(function(b){return'<option'+(b===val?' selected':'')+'>'+b+'</option>';}).join('');}
+function yearOpts(val){return YEAR_OPTS.replace('value="'+val+'"','value="'+val+'" selected').replace('>'+val+'<','" selected>'+val+'<');}
+function mahSel(id,val){var el=document.getElementById(id);if(el){Array.from(el.options).forEach(function(o){o.selected=o.value===val||o.text===val;});}}
+function yearSel(id,val){var el=document.getElementById(id);if(el){Array.from(el.options).forEach(function(o){o.selected=o.text===val;});}}
+
+// ویرایش ثبت اصلی
+function openEditMain(id){
+  var r=records.find(function(x){return x.id===id;});if(!r)return;
+  var nooOpts=['sarpayi','bastari','bastari_mavaqat'].map(function(v){return'<option value="'+v+'"'+(r.noo===v?' selected':'')+'>'+( nooLabel[v]||v)+'</option>';}).join('');
+  showModal(
+    '<div style="font-size:14px;font-weight:bold;color:#1F4E79;margin-bottom:12px">✏️ ویرایش صورتحساب</div>'+
+    '<label>نوع بیمه</label><select id="em_bime">'+selOpts(bimeList,r.bime)+'</select>'+
+    '<label>نوع پرونده</label><select id="em_noo">'+nooOpts+'</select>'+
+    '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">'+
+    '<div><label>ماه</label><select id="em_mah">'+MAH_OPTS+'</select></div>'+
+    '<div><label>سال</label><select id="em_sal">'+YEAR_OPTS+'</select></div></div>'+
+    '<label>مبلغ ارسالی</label><input type="number" id="em_ersali" value="'+r.ersali+'">'+
+    '<label>صورتحساب جاری</label><input type="number" id="em_pardakhti" value="'+r.pardakhti+'">'+
+    '<label>کسورات</label><input type="number" id="em_kasorat" value="'+r.kasorat+'">'+
+    '<label>توضیحات</label><input type="text" id="em_tozih" value="'+(r.tozih||'')+'">'+
+    '<div style="display:flex;gap:8px;margin-top:14px">'+
+    '<button onclick="modalSave()" style="flex:2;padding:10px;background:#70AD47;color:#fff;border:none;border-radius:8px;cursor:pointer;font-family:Tahoma,Arial;font-size:13px">💾 ذخیره</button>'+
+    '<button onclick="closeModal()" style="flex:1;padding:10px;background:#aaa;color:#fff;border:none;border-radius:8px;cursor:pointer;font-family:Tahoma,Arial">انصراف</button>'+
+    '<button onclick="delMainAndClose('+id+')" style="flex:1;padding:10px;background:#C00000;color:#fff;border:none;border-radius:8px;cursor:pointer;font-family:Tahoma,Arial">🗑</button>'+
+    '</div>',
+    function(){
+      var idx=records.findIndex(function(x){return x.id===id;});if(idx<0)return;
+      records[idx].bime=document.getElementById('em_bime').value;
+      records[idx].noo=document.getElementById('em_noo').value;
+      records[idx].mah=document.getElementById('em_mah').value;
+      records[idx].sal=document.getElementById('em_sal').value;
+      records[idx].ersali=+document.getElementById('em_ersali').value;
+      records[idx].pardakhti=+document.getElementById('em_pardakhti').value;
+      records[idx].kasorat=+document.getElementById('em_kasorat').value;
+      records[idx].tozih=document.getElementById('em_tozih').value;
+      sv();closeModal();renderLastRecords();
+    }
+  );
+  setTimeout(function(){mahSel('em_mah',r.mah);yearSel('em_sal',r.sal);},50);
+}
+function delMainAndClose(id){records=records.filter(function(x){return x.id!==id;});sv();closeModal();renderLastRecords();}
+
+// ویرایش ارجاعی
+function openEditArjaee(id){
+  var r=arjaeeRec.find(function(x){return x.id===id;});if(!r)return;
+  var nooOpts=['sarpayi','bastari','bastari_mavaqat'].map(function(v){return'<option value="'+v+'"'+(r.noo===v?' selected':'')+'>'+( nooLabel[v]||v)+'</option>';}).join('');
+  showModal(
+    '<div style="font-size:14px;font-weight:bold;color:#1F4E79;margin-bottom:12px">✏️ ویرایش ارجاعی</div>'+
+    '<label>بیمارستان</label><select id="ea_bim">'+selOpts(bimarestanList,r.bimarestan)+'</select>'+
+    '<label>نوع پرونده</label><select id="ea_noo">'+nooOpts+'</select>'+
+    '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">'+
+    '<div><label>ماه</label><select id="ea_mah">'+MAH_OPTS+'</select></div>'+
+    '<div><label>سال</label><select id="ea_sal">'+YEAR_OPTS+'</select></div></div>'+
+    '<label>مبلغ ارسالی</label><input type="number" id="ea_ersali" value="'+r.ersali+'">'+
+    '<label>صورتحساب جاری</label><input type="number" id="ea_pardakhti" value="'+r.pardakhti+'">'+
+    '<label>کسورات</label><input type="number" id="ea_kasorat" value="'+r.kasorat+'">'+
+    '<label>توضیحات</label><input type="text" id="ea_tozih" value="'+(r.tozih||'')+'">'+
+    '<div style="display:flex;gap:8px;margin-top:14px">'+
+    '<button onclick="modalSave()" style="flex:2;padding:10px;background:#70AD47;color:#fff;border:none;border-radius:8px;cursor:pointer;font-family:Tahoma,Arial;font-size:13px">💾 ذخیره</button>'+
+    '<button onclick="closeModal()" style="flex:1;padding:10px;background:#aaa;color:#fff;border:none;border-radius:8px;cursor:pointer;font-family:Tahoma,Arial">انصراف</button>'+
+    '<button onclick="delAAndClose('+id+')" style="flex:1;padding:10px;background:#C00000;color:#fff;border:none;border-radius:8px;cursor:pointer;font-family:Tahoma,Arial">🗑</button>'+
+    '</div>',
+    function(){
+      var idx=arjaeeRec.findIndex(function(x){return x.id===id;});if(idx<0)return;
+      arjaeeRec[idx].bimarestan=document.getElementById('ea_bim').value;
+      arjaeeRec[idx].noo=document.getElementById('ea_noo').value;
+      arjaeeRec[idx].mah=document.getElementById('ea_mah').value;
+      arjaeeRec[idx].sal=document.getElementById('ea_sal').value;
+      arjaeeRec[idx].ersali=+document.getElementById('ea_ersali').value;
+      arjaeeRec[idx].pardakhti=+document.getElementById('ea_pardakhti').value;
+      arjaeeRec[idx].kasorat=+document.getElementById('ea_kasorat').value;
+      arjaeeRec[idx].tozih=document.getElementById('ea_tozih').value;
+      sa();closeModal();renderArjaeeList();
+    }
+  );
+  setTimeout(function(){mahSel('ea_mah',r.mah);yearSel('ea_sal',r.sal);},50);
+}
+function delAAndClose(id){arjaeeRec=arjaeeRec.filter(function(x){return x.id!==id;});sa();closeModal();renderArjaeeList();}
+
+// ویرایش واریزی
+function openEditVariz(id){
+  var r=varizRec.find(function(x){return x.id===id;});if(!r)return;
+  showModal(
+    '<div style="font-size:14px;font-weight:bold;color:#1F4E79;margin-bottom:12px">✏️ ویرایش واریزی</div>'+
+    '<label>بیمه</label><select id="ev_bime">'+selOpts(bimeList,r.bime)+'</select>'+
+    '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">'+
+    '<div><label>ماه واریز</label><select id="ev_mah">'+MAH_OPTS+'</select></div>'+
+    '<div><label>سال واریز</label><select id="ev_sal">'+YEAR_OPTS+'</select></div></div>'+
+    '<div style="background:#EEF5FF;border-radius:8px;padding:10px;margin-top:8px">'+
+    '<div style="font-size:12px;font-weight:bold;color:#1F4E79;margin-bottom:6px">📅 عملکرد</div>'+
+    '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">'+
+    '<div><label>ماه عملکرد</label><select id="ev_amal_mah">'+MAH_OPTS+'</select></div>'+
+    '<div><label>سال عملکرد</label><select id="ev_amal_sal">'+YEAR_OPTS+'</select></div></div></div>'+
+    '<label>مبلغ واریزی</label><input type="number" id="ev_mablagh" value="'+r.mablagh+'">'+
+    '<label>فیش/سند</label><input type="text" id="ev_fish" value="'+(r.fish||'')+'">'+
+    '<label>توضیحات</label><input type="text" id="ev_tozih" value="'+(r.tozih||'')+'">'+
+    '<div style="display:flex;gap:8px;margin-top:14px">'+
+    '<button onclick="modalSave()" style="flex:2;padding:10px;background:#70AD47;color:#fff;border:none;border-radius:8px;cursor:pointer;font-family:Tahoma,Arial;font-size:13px">💾 ذخیره</button>'+
+    '<button onclick="closeModal()" style="flex:1;padding:10px;background:#aaa;color:#fff;border:none;border-radius:8px;cursor:pointer;font-family:Tahoma,Arial">انصراف</button>'+
+    '<button onclick="delVAndClose('+id+')" style="flex:1;padding:10px;background:#C00000;color:#fff;border:none;border-radius:8px;cursor:pointer;font-family:Tahoma,Arial">🗑</button>'+
+    '</div>',
+    function(){
+      var idx=varizRec.findIndex(function(x){return x.id===id;});if(idx<0)return;
+      varizRec[idx].bime=document.getElementById('ev_bime').value;
+      varizRec[idx].mah=document.getElementById('ev_mah').value;
+      varizRec[idx].sal=document.getElementById('ev_sal').value;
+      varizRec[idx].amalMah=document.getElementById('ev_amal_mah').value;
+      varizRec[idx].amalSal=document.getElementById('ev_amal_sal').value;
+      varizRec[idx].mablagh=+document.getElementById('ev_mablagh').value;
+      varizRec[idx].fish=document.getElementById('ev_fish').value;
+      varizRec[idx].tozih=document.getElementById('ev_tozih').value;
+      sv2();closeModal();renderVarizList();
+    }
+  );
+  setTimeout(function(){
+    mahSel('ev_mah',r.mah);yearSel('ev_sal',r.sal);
+    mahSel('ev_amal_mah',r.amalMah||'');yearSel('ev_amal_sal',r.amalSal||r.sal);
+  },50);
+}
+function delVAndClose(id){varizRec=varizRec.filter(function(x){return x.id!==id;});sv2();closeModal();renderVarizList();}
+
+// ویرایش سند
+function openEditSanad(id){
+  var r=sanadRec.find(function(x){return x.id===id;});if(!r)return;
+  var snl={arjaee:'ارجاعی',takmili:'تکمیلی',sarpayi:'سرپایی',bastari:'بستری',bastari_mavaqat:'بستری موقت',saayer:'سایر'};
+  var nooOpts=Object.keys(snl).map(function(v){return'<option value="'+v+'"'+(r.noo===v?' selected':'')+'>'+snl[v]+'</option>';}).join('');
+  var zirOpts='<option value="">انتخاب...</option>'+sanadNameList.map(function(b){return'<option'+(r.zir===b?' selected':'')+'>'+b+'</option>';}).join('');
+  showModal(
+    '<div style="font-size:14px;font-weight:bold;color:#1F4E79;margin-bottom:12px">✏️ ویرایش سند</div>'+
+    '<label>بخش</label><select id="es_bakhsh">'+selOpts(bakhshList,r.bakhsh)+'</select>'+
+    '<label>نوع سند</label><select id="es_noo">'+nooOpts+'</select>'+
+    '<label>نام سند</label><select id="es_zir">'+zirOpts+'</select>'+
+    '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">'+
+    '<div><label>ماه سند</label><select id="es_mah">'+MAH_OPTS+'</select></div>'+
+    '<div><label>سال</label><select id="es_sal">'+YEAR_OPTS+'</select></div></div>'+
+    '<label>تاریخ تحویل</label><input type="text" id="es_tarikh" value="'+(r.tarikh||'')+'">'+
+    '<label>تعداد</label><input type="number" id="es_tedad" value="'+(r.tedad||0)+'">'+
+    '<label>توضیحات</label><input type="text" id="es_tozih" value="'+(r.tozih||'')+'">'+
+    '<div style="display:flex;gap:8px;margin-top:14px">'+
+    '<button onclick="modalSave()" style="flex:2;padding:10px;background:#70AD47;color:#fff;border:none;border-radius:8px;cursor:pointer;font-family:Tahoma,Arial;font-size:13px">💾 ذخیره</button>'+
+    '<button onclick="closeModal()" style="flex:1;padding:10px;background:#aaa;color:#fff;border:none;border-radius:8px;cursor:pointer;font-family:Tahoma,Arial">انصراف</button>'+
+    '<button onclick="delSAndClose('+id+')" style="flex:1;padding:10px;background:#C00000;color:#fff;border:none;border-radius:8px;cursor:pointer;font-family:Tahoma,Arial">🗑</button>'+
+    '</div>',
+    function(){
+      var idx=sanadRec.findIndex(function(x){return x.id===id;});if(idx<0)return;
+      sanadRec[idx].bakhsh=document.getElementById('es_bakhsh').value;
+      sanadRec[idx].noo=document.getElementById('es_noo').value;
+      sanadRec[idx].zir=document.getElementById('es_zir').value;
+      sanadRec[idx].mah=document.getElementById('es_mah').value;
+      sanadRec[idx].sal=document.getElementById('es_sal').value;
+      sanadRec[idx].tarikh=document.getElementById('es_tarikh').value;
+      sanadRec[idx].tedad=+document.getElementById('es_tedad').value;
+      sanadRec[idx].tozih=document.getElementById('es_tozih').value;
+      ss();closeModal();renderSanadList();
+    }
+  );
+  setTimeout(function(){mahSel('es_mah',r.mah);yearSel('es_sal',r.sal);},50);
+}
+function delSAndClose(id){sanadRec=sanadRec.filter(function(x){return x.id!==id;});ss();closeModal();renderSanadList();}
+
+// ویرایش دفترچه تلفن
+function openEditTel(id){
+  var r=telRec.find(function(x){return x.id===id;});if(!r)return;
+  showModal(
+    '<div style="font-size:14px;font-weight:bold;color:#1F4E79;margin-bottom:12px">✏️ ویرایش مخاطب</div>'+
+    '<label>سازمان</label><select id="et_bime">'+selOpts(bimeList,r.bime)+'</select>'+
+    '<label>نام مخاطب</label><input type="text" id="et_name" value="'+(r.name||'')+'">'+
+    '<label>شماره تلفن</label><input type="tel" id="et_num" value="'+(r.num||'')+'" dir="ltr">'+
+    '<label>سمت</label><input type="text" id="et_samt" value="'+(r.samt||'')+'">'+
+    '<label>یادداشت</label><textarea id="et_note" style="width:100%;padding:8px;border:1px solid #ccc;border-radius:8px;font-family:Tahoma,Arial;min-height:60px">'+(r.note||'')+'</textarea>'+
+    '<div style="display:flex;gap:8px;margin-top:14px">'+
+    '<button onclick="modalSave()" style="flex:2;padding:10px;background:#70AD47;color:#fff;border:none;border-radius:8px;cursor:pointer;font-family:Tahoma,Arial;font-size:13px">💾 ذخیره</button>'+
+    '<button onclick="closeModal()" style="flex:1;padding:10px;background:#aaa;color:#fff;border:none;border-radius:8px;cursor:pointer;font-family:Tahoma,Arial">انصراف</button>'+
+    '<button onclick="delTAndClose('+id+')" style="flex:1;padding:10px;background:#C00000;color:#fff;border:none;border-radius:8px;cursor:pointer;font-family:Tahoma,Arial">🗑</button>'+
+    '</div>',
+    function(){
+      var idx=telRec.findIndex(function(x){return x.id===id;});if(idx<0)return;
+      telRec[idx].bime=document.getElementById('et_bime').value;
+      telRec[idx].name=document.getElementById('et_name').value;
+      telRec[idx].num=document.getElementById('et_num').value;
+      telRec[idx].samt=document.getElementById('et_samt').value;
+      telRec[idx].note=document.getElementById('et_note').value;
+      st();closeModal();renderTelList();
+    }
+  );
+}
+function delTAndClose(id){telRec=telRec.filter(function(x){return x.id!==id;});st();closeModal();renderTelList();}
+
+// همچنین openEdit برای جدول (موجود) رو به openEditMain هدایت می‌کنیم
+function openEdit(id){openEditMain(id);}
+
+function clearAll(){records=[];arjaeeRec=[];varizRec=[];sanadRec=[];telRec=[];sv();sa();sv2();ss();st();init();showMsg('✅ همه اطلاعات پاک شد');}
+
+function renderDaneshgah(){
+  var mah=document.getElementById('dgMah').value;
+  var sal=document.getElementById('dgSal').value;
+
+  // گزارش ۱: واریزی ÷ جاری × ۱۰۰
+  var html1='';
+  var totalVariz=0,totalJari=0;
+  bimeList.forEach(function(b,i){
+    var variz=varizRec.filter(function(v){
+      return v.bime===b&&(!mah||v.mah===mah)&&(!sal||v.sal===sal);
+    }).reduce(function(s,v){return s+v.mablagh;},0);
+    var jari=records.filter(function(r){
+      return r.bime===b&&(!mah||r.mah===mah)&&(!sal||r.sal===sal);
+    }).reduce(function(s,r){return s+r.pardakhti;},0);
+    totalVariz+=variz;totalJari+=jari;
+    var pct=jari>0?((variz/jari)*100).toFixed(1):'-';
+    var color=jari>0?(variz/jari>=0.9?'#0F6E56':variz/jari>=0.6?'#ED7D31':'#A32D2D'):'#888';
+    var barW=jari>0?Math.min(100,Math.round((variz/jari)*100)):0;
+    html1+='<div style="margin-bottom:11px">'+
+      '<div class="bar-label"><span style="font-weight:bold">'+b+'</span>'+
+      '<span style="color:'+color+';font-weight:bold">'+(pct!=='-'?pct+'٪':'-')+'</span></div>'+
+      '<div style="font-size:10px;color:#888;margin-bottom:3px">واریزی: '+fmt(variz)+' | جاری: '+fmt(jari)+'</div>'+
+      '<div class="bar-bg"><div class="bar-fill" style="width:'+barW+'%;background:'+COLORS[i%COLORS.length]+'"></div></div>'+
+      '</div>';
+  });
+  var totalPct1=totalJari>0?((totalVariz/totalJari)*100).toFixed(1):'-';
+  html1+='<div style="background:#EEF5FF;border-radius:8px;padding:10px;margin-top:6px;display:flex;justify-content:space-between;align-items:center">'+
+    '<span style="font-size:12px;font-weight:bold;color:#1F4E79">جمع کل دوره</span>'+
+    '<span style="font-size:15px;font-weight:bold;color:#0F6E56">'+(totalPct1!=='-'?totalPct1+'٪':'-')+'</span></div>'+
+    '<div style="font-size:11px;color:#888;text-align:center;margin-top:4px">کل واریزی: '+fmt(totalVariz)+' | کل جاری: '+fmt(totalJari)+'</div>';
+  document.getElementById('dgReport1').innerHTML=html1||'<div class="empty">داده‌ای یافت نشد</div>';
+
+  // گزارش ۲: کسورات ÷ ارسالی × ۱۰۰
+  var html2='';
+  var totalKasr=0,totalErsali=0;
+  bimeList.forEach(function(b,i){
+    var kasr=records.filter(function(r){
+      return r.bime===b&&(!mah||r.mah===mah)&&(!sal||r.sal===sal);
+    }).reduce(function(s,r){return s+(r.kasorat||0)+(r.kasorat2||0);},0);
+    var kasr1=records.filter(function(r){
+      return r.bime===b&&(!mah||r.mah===mah)&&(!sal||r.sal===sal);
+    }).reduce(function(s,r){return s+(r.kasorat||0);},0);
+    var kasr2=records.filter(function(r){
+      return r.bime===b&&(!mah||r.mah===mah)&&(!sal||r.sal===sal);
+    }).reduce(function(s,r){return s+(r.kasorat2||0);},0);
+    var ersali=records.filter(function(r){
+      return r.bime===b&&(!mah||r.mah===mah)&&(!sal||r.sal===sal);
+    }).reduce(function(s,r){return s+r.ersali;},0);
+    var shanasayi=records.filter(function(r){
+      return r.bime===b&&(!mah||r.mah===mah)&&(!sal||r.sal===sal);
+    }).reduce(function(s,r){return s+r.pardakhti;},0);
+    totalKasr+=kasr;totalErsali+=ersali;
+    var pct=ersali>0?((kasr/ersali)*100).toFixed(1):'-';
+    var pctKasrShan=shanasayi>0?((kasr/shanasayi)*100).toFixed(1):'-';
+    var pctErsShan=shanasayi>0?((ersali/shanasayi)*100).toFixed(1):'-';
+    var color=ersali>0?(kasr/ersali<=0.05?'#0F6E56':kasr/ersali<=0.15?'#ED7D31':'#A32D2D'):'#888';
+    var barW=ersali>0?Math.min(100,Math.round((kasr/ersali)*100)):0;
+    html2+='<div style="margin-bottom:11px">'+
+      '<div class="bar-label"><span style="font-weight:bold">'+b+'</span>'+
+      '<span style="color:'+color+';font-weight:bold">'+(pct!=='-'?pct+'٪':'-')+'</span></div>'+
+      '<div style="font-size:10px;color:#888;margin-bottom:3px">کسورات: '+fmt(kasr)+' | ارسالی: '+fmt(ersali)+' | شناسایی: '+fmt(shanasayi)+'</div>'+
+      '<div style="font-size:10px;color:#555;margin-bottom:4px">'+
+      'کسورات÷شناسایی×۱۰۰: <strong style="color:#A32D2D">'+(pctKasrShan!=='-'?pctKasrShan+'%':'-')+'</strong>'+
+      ' &nbsp;|&nbsp; ارسالی÷شناسایی×۱۰۰: <strong style="color:#1F4E79">'+(pctErsShan!=='-'?pctErsShan+'%':'-')+'</strong>'+
+      '</div>'+
+      '<div class="bar-bg"><div class="bar-fill" style="width:'+barW+'%;background:#C00000"></div></div>'+
+      '</div>';
+  });
+  var totalPct2=totalErsali>0?((totalKasr/totalErsali)*100).toFixed(1):'-';
+  html2+='<div style="background:#FFF0F0;border-radius:8px;padding:10px;margin-top:6px;display:flex;justify-content:space-between;align-items:center">'+
+    '<span style="font-size:12px;font-weight:bold;color:#A32D2D">جمع کل دوره</span>'+
+    '<span style="font-size:15px;font-weight:bold;color:#A32D2D">'+(totalPct2!=='-'?totalPct2+'٪':'-')+'</span></div>'+
+    '<div style="font-size:11px;color:#888;text-align:center;margin-top:4px">کل کسورات: '+fmt(totalKasr)+' | کل ارسالی: '+fmt(totalErsali)+'</div>';
+  document.getElementById('dgReport2').innerHTML=html2||'<div class="empty">داده‌ای یافت نشد</div>';
+
+  // گزارش ۳: جمع کل همه سازمان‌ها
+  var allVariz=varizRec.filter(function(v){return(!mah||v.mah===mah)&&(!sal||v.sal===sal);}).reduce(function(s,v){return s+v.mablagh;},0);
+  var allJari=records.filter(function(r){return(!mah||r.mah===mah)&&(!sal||r.sal===sal);}).reduce(function(s,r){return s+r.pardakhti;},0);
+  var allKasr=records.filter(function(r){return(!mah||r.mah===mah)&&(!sal||r.sal===sal);}).reduce(function(s,r){return s+(r.kasorat||0)+(r.kasorat2||0);},0);
+  var allErs=records.filter(function(r){return(!mah||r.mah===mah)&&(!sal||r.sal===sal);}).reduce(function(s,r){return s+r.ersali;},0);
+  var pctVosul=allJari>0?((allVariz/allJari)*100).toFixed(2):'-';
+  var pctKasr=allErs>0?((allKasr/allErs)*100).toFixed(2):'-';
+  var colorV=allJari>0?(allVariz/allJari>=0.9?'#0F6E56':allVariz/allJari>=0.6?'#ED7D31':'#A32D2D'):'#888';
+  var colorK=allErs>0?(allKasr/allErs<=0.05?'#0F6E56':allKasr/allErs<=0.15?'#ED7D31':'#A32D2D'):'#888';
+  var html3=
+    '<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px">'+
+    '<div style="background:#EEF5FF;border-radius:10px;padding:12px;text-align:center">'+
+    '<div style="font-size:11px;color:#888;margin-bottom:4px">💰 نسبت وصول</div>'+
+    '<div style="font-size:22px;font-weight:bold;color:'+colorV+'">'+(pctVosul!=='-'?pctVosul+'%':'-')+'</div>'+
+    '<div style="font-size:10px;color:#aaa;margin-top:3px">واریزی ÷ جاری</div></div>'+
+    '<div style="background:#FFF0F0;border-radius:10px;padding:12px;text-align:center">'+
+    '<div style="font-size:11px;color:#888;margin-bottom:4px">📉 نسبت کسورات</div>'+
+    '<div style="font-size:22px;font-weight:bold;color:'+colorK+'">'+(pctKasr!=='-'?pctKasr+'%':'-')+'</div>'+
+    '<div style="font-size:10px;color:#aaa;margin-top:3px">کسورات ÷ ارسالی</div></div></div>'+
+    '<div style="background:#f5f7fa;border-radius:8px;padding:10px;font-size:11px;color:#555">'+
+    '<div style="display:flex;justify-content:space-between;margin-bottom:4px"><span>کل واریزی</span><span style="font-weight:bold;color:#0F6E56">'+fmt(allVariz)+'</span></div>'+
+    '<div style="display:flex;justify-content:space-between;margin-bottom:4px"><span>کل صورتحساب جاری</span><span style="font-weight:bold">'+fmt(allJari)+'</span></div>'+
+    '<div style="display:flex;justify-content:space-between;margin-bottom:4px"><span>کل کسورات</span><span style="font-weight:bold;color:#A32D2D">'+fmt(allKasr)+'</span></div>'+
+    '<div style="display:flex;justify-content:space-between"><span>کل ارسالی</span><span style="font-weight:bold">'+fmt(allErs)+'</span></div>'+
+    '</div>';
+  document.getElementById('dgReport3').innerHTML=html3;
+
+  // گزارش ۴: کسورات ÷ شناسایی × ۱۰۰ و ارسالی ÷ شناسایی × ۱۰۰
+  var html4='';
+  var totalShan4=0,totalKasr4=0,totalErs4=0;
+  bimeList.forEach(function(b,i){
+    var kasr4=records.filter(function(r){
+      return r.bime===b&&(!mah||r.mah===mah)&&(!sal||r.sal===sal);
+    }).reduce(function(s,r){return s+(r.kasorat||0)+(r.kasorat2||0);},0);
+    var ers4=records.filter(function(r){
+      return r.bime===b&&(!mah||r.mah===mah)&&(!sal||r.sal===sal);
+    }).reduce(function(s,r){return s+r.ersali;},0);
+    var shan4=records.filter(function(r){
+      return r.bime===b&&(!mah||r.mah===mah)&&(!sal||r.sal===sal);
+    }).reduce(function(s,r){return s+r.pardakhti;},0);
+    totalShan4+=shan4;totalKasr4+=kasr4;totalErs4+=ers4;
+    var pctK=shan4>0?((kasr4/shan4)*100).toFixed(1):'-';
+    var pctE=shan4>0?((ers4/shan4)*100).toFixed(1):'-';
+    var colorK4=shan4>0?(kasr4/shan4<=0.05?'#0F6E56':kasr4/shan4<=0.15?'#ED7D31':'#A32D2D'):'#888';
+    html4+='<div style="margin-bottom:12px;padding:10px;background:#f9f9f9;border-radius:8px">'+
+      '<div style="font-weight:bold;font-size:12px;margin-bottom:6px;color:#333">'+b+'</div>'+
+      '<div style="display:grid;grid-template-columns:1fr 1fr;gap:6px">'+
+      '<div style="background:#FFF0F0;border-radius:6px;padding:8px;text-align:center">'+
+      '<div style="font-size:10px;color:#888;margin-bottom:2px">کسورات ÷ شناسایی × ۱۰۰</div>'+
+      '<div style="font-size:18px;font-weight:bold;color:'+colorK4+'">'+(pctK!=='-'?pctK+'%':'-')+'</div>'+
+      '<div style="font-size:10px;color:#aaa;margin-top:2px">'+fmt(kasr4)+' / '+fmt(shan4)+'</div>'+
+      '</div>'+
+      '<div style="background:#EEF5FF;border-radius:6px;padding:8px;text-align:center">'+
+      '<div style="font-size:10px;color:#888;margin-bottom:2px">ارسالی ÷ شناسایی × ۱۰۰</div>'+
+      '<div style="font-size:18px;font-weight:bold;color:#1F4E79">'+(pctE!=='-'?pctE+'%':'-')+'</div>'+
+      '<div style="font-size:10px;color:#aaa;margin-top:2px">'+fmt(ers4)+' / '+fmt(shan4)+'</div>'+
+      '</div>'+
+      '</div>'+
+      '</div>';
+  });
+  var totalPctK4=totalShan4>0?((totalKasr4/totalShan4)*100).toFixed(1):'-';
+  var totalPctE4=totalShan4>0?((totalErs4/totalShan4)*100).toFixed(1):'-';
+  html4+='<div style="background:#E8F5E9;border-radius:8px;padding:10px;margin-top:6px">'+
+    '<div style="font-size:12px;font-weight:bold;color:#1F4E79;margin-bottom:6px">جمع کل دوره</div>'+
+    '<div style="display:grid;grid-template-columns:1fr 1fr;gap:6px">'+
+    '<div style="text-align:center"><div style="font-size:10px;color:#888">کسورات ÷ شناسایی × ۱۰۰</div>'+
+    '<div style="font-size:18px;font-weight:bold;color:#A32D2D">'+(totalPctK4!=='-'?totalPctK4+'%':'-')+'</div></div>'+
+    '<div style="text-align:center"><div style="font-size:10px;color:#888">ارسالی ÷ شناسایی × ۱۰۰</div>'+
+    '<div style="font-size:18px;font-weight:bold;color:#1F4E79">'+(totalPctE4!=='-'?totalPctE4+'%':'-')+'</div></div>'+
+    '</div></div>';
+  document.getElementById('dgReport4').innerHTML=html4||'<div class="empty">داده‌ای یافت نشد</div>';
+}
+
+loadFromSheet(function(){init();});
+
+// ===================== دوربین و آپلود مستند (چند بخش) =====================
+var sectionFiles = { sabt: [], arjaee: [], variz: [], sanad: [] };
+var cameraStream = null;
+var facingMode = 'environment';
+var activeCameraSection = 'sanad'; // بخش فعال دوربین
+
+// --- سازگاری قدیمی با کد قدیم sanad ---
+Object.defineProperty(window, 'sanadFiles', {
+  get: function(){ return sectionFiles.sanad; },
+  set: function(v){ sectionFiles.sanad = v; }
+});
+
+function handleFileSelectFor(input, section) {
+  var files = Array.from(input.files);
+  files.forEach(function(file) {
+    var reader = new FileReader();
+    reader.onload = function(e) {
+      sectionFiles[section].push({ name: file.name, data: e.target.result, type: file.type });
+      renderPreviewsFor(section);
+    };
+    reader.readAsDataURL(file);
+  });
+  input.value = '';
+}
+
+// سازگاری قدیمی
+function handleFileSelect(input) { handleFileSelectFor(input, 'sanad'); }
+
+function renderPreviewsFor(section) {
+  var containerId = section + 'PreviewList';
+  var container = document.getElementById(containerId);
+  if (!container) return;
+  var files = sectionFiles[section];
+  if (!files.length) { container.innerHTML = ''; return; }
+  container.innerHTML = files.map(function(f, i) {
+    var thumb = f.type && f.type.startsWith('image/')
+      ? '<img src="'+f.data+'" style="width:70px;height:70px;object-fit:cover;border-radius:6px;display:block">'
+      : '<div style="width:70px;height:70px;background:#EEF5FF;border-radius:6px;display:flex;align-items:center;justify-content:center;font-size:24px">📄</div>';
+    return '<div style="position:relative;text-align:center">'+
+      thumb+
+      '<div style="font-size:9px;color:#888;max-width:70px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+f.name+'</div>'+
+      '<button onclick="removeFileFor(\''+section+'\','+i+')" style="position:absolute;top:-5px;left:-5px;background:#e74c3c;color:#fff;border:none;border-radius:50%;width:18px;height:18px;font-size:11px;cursor:pointer;padding:0;line-height:18px">✕</button>'+
+      '</div>';
+  }).join('');
+}
+
+// سازگاری قدیمی
+function renderSanadPreviews() { renderPreviewsFor('sanad'); }
+
+function removeFileFor(section, i) {
+  sectionFiles[section].splice(i, 1);
+  renderPreviewsFor(section);
+}
+
+function removeSanadFile(i) { removeFileFor('sanad', i); }
+
+// دوربین از طریق input capture انجام میشه — نیازی به getUserMedia نیست
+function openCameraFor(section) {}
+function openCamera() {}
+function closeCamera() {}
+
+
+// پاک‌کردن فایل‌ها بعد از ثبت سند
+var origSaveSanad = saveSanad;
+saveSanad = function() {
+  origSaveSanad();
+  sectionFiles.sanad = [];
+  renderPreviewsFor('sanad');
+};
+
+// پاک‌کردن فایل‌ها بعد از ثبت صورتحساب
+var origSaveRecord = saveRecord;
+saveRecord = function() {
+  origSaveRecord();
+  sectionFiles.sabt = [];
+  renderPreviewsFor('sabt');
+};
+
+// پاک‌کردن فایل‌ها بعد از ثبت ارجاعی
+var origSaveArjaee = saveArjaee;
+saveArjaee = function() {
+  origSaveArjaee();
+  sectionFiles.arjaee = [];
+  renderPreviewsFor('arjaee');
+};
+
+// پاک‌کردن فایل‌ها بعد از ثبت واریزی
+var origSaveVariz = saveVariz;
+saveVariz = function() {
+  origSaveVariz();
+  sectionFiles.variz = [];
+  renderPreviewsFor('variz');
+};
+</script>
+
+<!-- ===== مودال خوش‌آمد آپدیت ===== -->
+<div id="updateWelcomeModal" style="display:none;position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,0.65);z-index:99998;direction:rtl;align-items:center;justify-content:center">
+  <div style="background:#fff;border-radius:20px;padding:28px 22px;max-width:360px;width:93%;box-shadow:0 8px 40px rgba(0,0,0,0.3);text-align:center">
+    <div style="font-size:52px;margin-bottom:10px">🎉</div>
+    <div style="font-size:16px;font-weight:bold;color:#1F4E79;margin-bottom:6px">برنامه بروزرسانی شد!</div>
+    <div id="updateWelcomeVer" style="font-size:12px;color:#888;margin-bottom:16px"></div>
+    <div id="updateWelcomeLog" style="background:#f5f7fa;border-radius:10px;padding:12px;font-size:12px;color:#444;text-align:right;line-height:2;margin-bottom:18px;display:none;max-height:140px;overflow-y:auto"></div>
+    <div style="background:#E8F5E9;border-radius:10px;padding:10px;font-size:12px;color:#2e7d32;margin-bottom:18px">
+      ✅ تمام اطلاعات شما سالم و دست‌نخورده است
+    </div>
+    <button onclick="closeUpdateWelcome()" style="width:100%;padding:13px;background:linear-gradient(135deg,#1F4E79,#2E75B6);color:#fff;border:none;border-radius:10px;font-size:14px;font-weight:bold;cursor:pointer;font-family:Tahoma,Arial">شروع کنید ✨</button>
+  </div>
+</div>
+
+
+<div id="updateModal" style="display:none;position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,0.65);z-index:99999;direction:rtl;align-items:center;justify-content:center">
+  <div style="background:#fff;border-radius:16px;padding:22px;max-width:360px;width:93%;box-shadow:0 8px 32px rgba(0,0,0,0.3)">
+    <div style="display:flex;align-items:center;gap:10px;margin-bottom:14px">
+      <div style="font-size:30px">🔄</div>
+      <div>
+        <div style="font-size:14px;font-weight:bold;color:#1F4E79">نسخه جدید موجود است</div>
+        <div id="updateVerText" style="font-size:11px;color:#888;margin-top:2px"></div>
+      </div>
+    </div>
+    <div style="background:#EEF5FF;border-radius:8px;padding:10px;font-size:12px;color:#333;margin-bottom:14px;line-height:1.8">
+      ✅ اطلاعات شما پس از آپدیت <strong>حذف نخواهد شد</strong>.<br>
+      فایل جدید را دانلود کرده و جایگزین فایل قبلی کنید.
+    </div>
+    <div id="updateChangeLog" style="background:#f9f9f9;border-radius:8px;padding:10px;font-size:11px;color:#555;margin-bottom:14px;max-height:120px;overflow-y:auto;line-height:1.9;display:none"></div>
+    <div style="display:flex;gap:8px">
+      <a id="updateDownloadBtn" href="#" download style="flex:2;padding:11px;background:#1F4E79;color:#fff;border:none;border-radius:8px;font-size:13px;font-weight:bold;cursor:pointer;font-family:Tahoma,Arial;text-align:center;text-decoration:none">⬇️ دانلود آپدیت</a>
+      <button onclick="closeUpdateModal()" style="flex:1;padding:11px;background:#aaa;color:#fff;border:none;border-radius:8px;font-size:12px;cursor:pointer;font-family:Tahoma,Arial">بعداً</button>
+    </div>
+  </div>
+</div>
+
+<!-- ===== مودال آپلود آپدیت (ادمین) ===== -->
+<div id="adminUpdateModal" style="display:none;position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,0.65);z-index:99999;direction:rtl;align-items:center;justify-content:center">
+  <div style="background:#fff;border-radius:16px;padding:22px;max-width:380px;width:93%;box-shadow:0 8px 32px rgba(0,0,0,0.3)">
+    <div style="font-size:14px;font-weight:bold;color:#1F4E79;margin-bottom:14px">📤 آپلود نسخه جدید</div>
+    <label style="font-size:12px;color:#666">شماره نسخه جدید (مثال: 1.1.0)</label>
+    <input id="newVerInput" type="text" placeholder="1.1.0" style="width:100%;padding:8px 10px;border:1px solid #ccc;border-radius:8px;font-size:13px;font-family:Tahoma,Arial;margin-top:4px;margin-bottom:10px">
+    <label style="font-size:12px;color:#666">تغییرات این نسخه (اختیاری)</label>
+    <textarea id="newChangeLog" placeholder="• رفع باگ هشدارها&#10;• افزودن قابلیت جدید..." style="width:100%;padding:8px 10px;border:1px solid #ccc;border-radius:8px;font-size:12px;font-family:Tahoma,Arial;margin-top:4px;margin-bottom:10px;min-height:80px;resize:vertical"></textarea>
+    <label style="font-size:12px;color:#666">فایل HTML جدید</label>
+    <input id="newHtmlFile" type="file" accept=".html,text/html" style="display:none" onchange="onHtmlFileSelected(this)">
+    <div id="htmlFileBox" onclick="document.getElementById('newHtmlFile').value='';document.getElementById('newHtmlFile').click();" style="width:100%;margin:6px 0 12px;padding:10px;border:2px dashed #2E75B6;border-radius:8px;text-align:center;font-size:12px;color:#2E75B6;cursor:pointer;background:#f0f7ff;user-select:none">
+      📂 انتخاب فایل HTML — اینجا بزنید
+    </div>
+    <div id="adminUploadMsg" style="display:none;background:#e8f5e9;padding:8px 10px;border-radius:8px;font-size:12px;color:#2e7d32;margin-bottom:10px"></div>
+    <div style="display:flex;gap:8px">
+      <button onclick="doAdminUpload()" style="flex:2;padding:11px;background:#70AD47;color:#fff;border:none;border-radius:8px;font-size:13px;font-weight:bold;cursor:pointer;font-family:Tahoma,Arial">✅ ذخیره و انتشار</button>
+      <button onclick="document.getElementById('adminUpdateModal').style.display='none'" style="flex:1;padding:11px;background:#aaa;color:#fff;border:none;border-radius:8px;font-size:12px;cursor:pointer;font-family:Tahoma,Arial">انصراف</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ===== سیستم آپدیت =====
+var CURRENT_VERSION = document.querySelector('meta[name="app-version"]').content;
+
+// ذخیره فایل آپدیت در IndexedDB
+var UPDATE_DB_NAME = 'bimeUpdateDB';
+var UPDATE_STORE = 'updates';
+
+function openUpdateDB(cb) {
+  var req = indexedDB.open(UPDATE_DB_NAME, 1);
+  req.onupgradeneeded = function(e) {
+    e.target.result.createObjectStore(UPDATE_STORE, { keyPath: 'id' });
+  };
+  req.onsuccess = function(e) { cb(e.target.result); };
+  req.onerror = function() { cb(null); };
+}
+
+function saveUpdateToDB(version, changelog, htmlBlob, cb) {
+  openUpdateDB(function(db) {
+    if (!db) { cb(false); return; }
+    var reader = new FileReader();
+    reader.onload = function(e) {
+      var tx = db.transaction(UPDATE_STORE, 'readwrite');
+      tx.objectStore(UPDATE_STORE).put({ id: 'latest', version: version, changelog: changelog, html: e.target.result, date: new Date().toLocaleDateString('fa-IR') });
+      tx.oncomplete = function() { cb(true); };
+      tx.onerror = function() { cb(false); };
+    };
+    reader.readAsText(htmlBlob);
+  });
+}
+
+function getLatestUpdate(cb) {
+  openUpdateDB(function(db) {
+    if (!db) { cb(null); return; }
+    var tx = db.transaction(UPDATE_STORE, 'readonly');
+    var req = tx.objectStore(UPDATE_STORE).get('latest');
+    req.onsuccess = function(e) { cb(e.target.result || null); };
+    req.onerror = function() { cb(null); };
+  });
+}
+
+function compareVersions(v1, v2) {
+  var a = v1.split('.').map(Number);
+  var b = v2.split('.').map(Number);
+  for (var i = 0; i < 3; i++) {
+    if ((a[i]||0) > (b[i]||0)) return 1;
+    if ((a[i]||0) < (b[i]||0)) return -1;
+  }
+  return 0;
+}
+
+function checkForUpdate() {
+  getLatestUpdate(function(upd) {
+    if (!upd) return;
+    if (compareVersions(upd.version, CURRENT_VERSION) > 0) {
+      document.getElementById('updateVerText').textContent = 'نسخه فعلی: ' + CURRENT_VERSION + '  ←  نسخه جدید: ' + upd.version + ' (' + upd.date + ')';
+      if (upd.changelog && upd.changelog.trim()) {
+        var cl = document.getElementById('updateChangeLog');
+        cl.innerHTML = upd.changelog.replace(/\n/g, '<br>');
+        cl.style.display = 'block';
+      }
+      // لینک دانلود
+      var blob = new Blob([upd.html], { type: 'text/html' });
+      var url = URL.createObjectURL(blob);
+      var btn = document.getElementById('updateDownloadBtn');
+      btn.href = url;
+      btn.download = 'daramad_bime_v' + upd.version + '.html';
+      document.getElementById('updateModal').style.display = 'flex';
+    }
+  });
+}
+
+function closeUpdateModal() {
+  document.getElementById('updateModal').style.display = 'none';
+}
+
+function onHtmlFileSelected(input) {
+  var box = document.getElementById('htmlFileBox');
+  if (input.files && input.files[0]) {
+    box.textContent = '✅ ' + input.files[0].name;
+    box.style.background = '#e8f5e9';
+    box.style.borderColor = '#70AD47';
+    box.style.color = '#2e7d32';
+  }
+}
+
+function doAdminUpload() {
+  var ver = document.getElementById('newVerInput').value.trim();
+  var log = document.getElementById('newChangeLog').value.trim();
+  var fileInput = document.getElementById('newHtmlFile');
+  var msg = document.getElementById('adminUploadMsg');
+  if (!ver || !/^\d+\.\d+\.\d+$/.test(ver)) { msg.textContent = '❌ شماره نسخه را به فرمت صحیح وارد کنید (مثال: 1.1.0)'; msg.style.background='#fdecea'; msg.style.color='#c00'; msg.style.display='block'; return; }
+  if (!fileInput.files[0]) { msg.textContent = '❌ فایل HTML را انتخاب کنید'; msg.style.background='#fdecea'; msg.style.color='#c00'; msg.style.display='block'; return; }
+  if (compareVersions(ver, CURRENT_VERSION) <= 0) { msg.textContent = '❌ نسخه جدید باید از نسخه فعلی (' + CURRENT_VERSION + ') بزرگتر باشد'; msg.style.background='#fdecea'; msg.style.color='#c00'; msg.style.display='block'; return; }
+  saveUpdateToDB(ver, log, fileInput.files[0], function(ok) {
+    if (ok) {
+      msg.textContent = '✅ نسخه ' + ver + ' با موفقیت ذخیره شد. کاربران هنگام باز کردن برنامه اطلاع‌رسانی می‌شوند.';
+      msg.style.background = '#e8f5e9'; msg.style.color = '#2e7d32'; msg.style.display = 'block';
+      setTimeout(function() { document.getElementById('adminUpdateModal').style.display = 'none'; msg.style.display='none'; }, 3000);
+    } else {
+      msg.textContent = '❌ خطا در ذخیره‌سازی'; msg.style.background='#fdecea'; msg.style.color='#c00'; msg.style.display='block';
+    }
+  });
+}
+
+// بررسی آپدیت پس از لود
+setTimeout(function() { checkForUpdate(); }, 1500);
+
+// ===== نمایش پیام بروزرسانی =====
+function checkJustUpdated() {
+  var lastVer = localStorage.getItem('lastAppVersion') || '';
+  var isFirstRun = !lastVer;
+  // اگه نسخه فرق داشت (و اولین اجرا نبود) الارم بده
+  if (!isFirstRun && lastVer !== CURRENT_VERSION) {
+    document.getElementById('updateWelcomeVer').textContent =
+      'نسخه ' + lastVer + '  ←  نسخه ' + CURRENT_VERSION;
+    getLatestUpdate(function(upd) {
+      if (upd && upd.changelog && upd.changelog.trim()) {
+        var el = document.getElementById('updateWelcomeLog');
+        el.innerHTML = '📋 تغییرات این نسخه:<br>' + upd.changelog.replace(/\n/g, '<br>');
+        el.style.display = 'block';
+      }
+    });
+    document.getElementById('updateWelcomeModal').style.display = 'flex';
+  }
+  // همیشه نسخه فعلی رو ذخیره کن
+  localStorage.setItem('lastAppVersion', CURRENT_VERSION);
+}
+
+function closeUpdateWelcome() {
+  document.getElementById('updateWelcomeModal').style.display = 'none';
+}
+
+setTimeout(function() { checkJustUpdated(); }, 500);
+</script>
+
+<script>
+function triggerFile(id){var i=document.getElementById(id);if(i){i.value='';i.click();}}
+function triggerCamera(id){
+  // مستقیماً input capture رو فعال می‌کنیم — سازگار با همه مرورگرها و WebView
+  var inp=document.getElementById(id);
+  if(inp){inp.value='';inp.click();}
+}
+function closeCameraModal(){}
+function capturePhoto(){}
+function triggerImport(){var i=document.getElementById('importFile');if(i){i.value='';i.click();}}
+
+// ===== بهبود خروجی برای اندروید =====
+function showMsg(msg){
+  var el=document.getElementById('exportMsg');
+  if(!el) return;
+  el.textContent=msg;
+  el.style.display='block';
+  setTimeout(function(){el.style.display='none';},4000);
+}
+
+function exportJSON(){
+  var data={records:records,arjaeeRec:arjaeeRec,varizRec:varizRec,sanadRec:sanadRec,telRec:telRec,bimeList:bimeList,bimarestanList:bimarestanList,bakhshList:bakhshList,sanadNameList:sanadNameList,hospName:hospName};
+  var blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json'});
+  var url=URL.createObjectURL(blob);
+  var a=document.createElement('a');
+  a.href=url;
+  a.download='backup_bime_'+new Date().toLocaleDateString('fa-IR').replace(/\//g,'-')+'.json';
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+  showMsg('✅ فایل پشتیبان دانلود شد');
+}
+
+// importJSON در بالا تعریف شده
+
+function exportExcel(){
+  try{
+    var wb=XLSX.utils.book_new();
+    var d1=[['نوع بیمه','نوع پرونده','ماه ارسال','سال','مبلغ ارسالی','صورتحساب جاری','کسورات خودکار','کسورات دوم','توضیحات','کاربر']];
+    records.forEach(function(r){d1.push([r.bime,nooLabel[r.noo]||r.noo||'',r.mah,r.sal,r.ersali,r.pardakhti,r.kasorat||0,r.kasorat2||0,r.tozih||'',r.user||'']);});
+    XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(d1),'صورتحساب‌ها');
+    var d2=[['بیمارستان','نوع','ماه','سال','ارسالی','جاری','کسورات','توضیحات']];
+    arjaeeRec.forEach(function(r){d2.push([r.bimarestan,nooLabel[r.noo]||'',r.mah,r.sal,r.ersali,r.pardakhti,r.kasorat,r.tozih||'']);});
+    XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(d2),'ارجاعی‌ها');
+    var d3=[['بیمه','ماه واریز','سال','ماه عملکرد','سال عملکرد','مبلغ','فیش','توضیحات']];
+    varizRec.forEach(function(r){d3.push([r.bime,r.mah,r.sal,r.amalMah||'',r.amalSal||'',r.mablagh,r.fish||'',r.tozih||'']);});
+    XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(d3),'واریزی‌ها');
+    XLSX.writeFile(wb,'daramad_bime_'+new Date().toLocaleDateString('fa-IR').replace(/\//g,'-')+'.xlsx');
+    showMsg('✅ فایل Excel دانلود شد');
+  }catch(e){showMsg('❌ خطا در ساخت Excel: '+e.message);}
+}
+
+function shareData(){
+  var data={records:records,arjaeeRec:arjaeeRec,varizRec:varizRec,sanadRec:sanadRec,telRec:telRec,bimeList:bimeList,bimarestanList:bimarestanList,bakhshList:bakhshList,sanadNameList:sanadNameList,hospName:hospName};
+  var json=JSON.stringify(data);
+  var blob=new Blob([json],{type:'application/json'});
+  var file=new File([blob],'backup_bime.json',{type:'application/json'});
+  if(navigator.share && navigator.canShare && navigator.canShare({files:[file]})){
+    navigator.share({title:'پشتیبان مدیریت درآمد بیمه',files:[file]}).catch(function(){exportJSON();});
+  } else {
+    exportJSON();
+  }
+}
+
+function exportPDF(){
+  // ساخت محتوای HTML برای چاپ
+  var rows=records.map(function(r){
+    return '<tr><td>'+r.bime+'</td><td>'+(nooLabel[r.noo]||r.noo||'')+'</td><td>'+r.mah+' '+r.sal+'</td><td>'+fmt(r.ersali)+'</td><td>'+fmt(r.pardakhti)+'</td><td style="color:#A32D2D">'+fmt((r.kasorat||0)+(r.kasorat2||0))+'</td></tr>';
+  }).join('');
+  var totE=records.reduce(function(s,r){return s+r.ersali;},0);
+  var totP=records.reduce(function(s,r){return s+r.pardakhti;},0);
+  var totK=records.reduce(function(s,r){return s+(r.kasorat||0)+(r.kasorat2||0);},0);
+  var html='<!DOCTYPE html><html dir="rtl"><head><meta charset="UTF-8"><style>body{font-family:Tahoma,Arial;direction:rtl;padding:20px;font-size:12px}h2{color:#1F4E79;text-align:center;margin-bottom:4px}p{text-align:center;color:#888;font-size:11px;margin-bottom:15px}table{width:100%;border-collapse:collapse}th{background:#1F4E79;color:#fff;padding:8px 5px;text-align:center}td{padding:6px 5px;text-align:center;border-bottom:1px solid #eee}tr:nth-child(even)td{background:#f5f7fa}.total{background:#EEF5FF;font-weight:bold;text-align:center;padding:10px;border-radius:6px;margin-top:10px}@media print{body{-webkit-print-color-adjust:exact;print-color-adjust:exact}}</style></head><body><h2>🏥 '+hospName+'</h2><p>گزارش صورتحساب‌های بیمه — تاریخ چاپ: '+new Date().toLocaleDateString('fa-IR')+'</p><table><thead><tr><th>سازمان</th><th>نوع</th><th>دوره</th><th>ارسالی</th><th>جاری</th><th>کسورات</th></tr></thead><tbody>'+rows+'</tbody></table><div class="total">ارسالی: '+fmt(totE)+' | جاری: '+fmt(totP)+' | کسورات: '+fmt(totK)+'</div></body></html>';
+  var w=window.open('','_blank');
+  if(w){w.document.write(html);w.document.close();setTimeout(function(){w.print();},500);}
+  else{
+    // fallback برای اندروید (popup blocked)
+    var blob=new Blob([html],{type:'text/html'});
+    var url=URL.createObjectURL(blob);
+    var a=document.createElement('a');
+    a.href=url;a.download='report_bime.html';
+    document.body.appendChild(a);a.click();document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+    showMsg('✅ فایل گزارش دانلود شد — در مرورگر باز کنید و پرینت بگیرید');
+  }
+}</script>
